@@ -1,322 +1,166 @@
-# SETUP — 전체 시스템 셋업 가이드
+# SETUP — 배포 가이드
 
-KrPII Gateway 전체 시스템 구축 방법. 단계별로 진행하세요.
-
-> 💡 **최소 구성**으로 시작하고, 필요할 때 확장하는 것을 권장합니다.
-
-## 📋 구성 옵션
-
-### 옵션 1: 데모만 (10분)
-- ✅ krpii-gateway (Cloudflare Workers)
-- ✅ Cloudflare 무료 계정
-- ❌ 그 외 모든 것
-
-**용도**: PII 마스킹 작동 시연
-
-### 옵션 2: 실제 LLM 호출 (1시간)
-- 옵션 1 +
-- ✅ OpenAI 또는 Anthropic 또는 Gemini 키
-- ✅ Cloudflare KV에 가상키 등록
-
-**용도**: 진짜 end-to-end 작동 확인
-
-### 옵션 3: 풀스택 (반나절)
-- 옵션 2 +
-- ✅ Supabase (가상키 발급 UI)
-- ✅ Next.js 대시보드 배포
-- ✅ Fly.io NER 서버 (인명/주소 마스킹 필요시)
-
-**용도**: 진짜 서비스 운영
+| 단계 | 내용 | 시간 |
+|---|---|---|
+| [1. 로컬 실행](#1-로컬-실행) | WASM 빌드, 테스트, 로컬 Workers 런타임 | 15분 |
+| [2. Cloudflare 배포 + 실제 LLM 호출](#2-cloudflare-배포--실제-llm-호출) | KV/D1, 시크릿, 가상키 발급 | 30분 |
+| [3. NER 서버 연결 (선택)](#3-ner-서버-연결-선택) | 인명·주소 마스킹 (`balanced` 모드) | 30분+ |
 
 ---
 
-## 🚀 옵션 1: 데모만
+## 1. 로컬 실행
 
 ### 필요한 것
-- Node.js 18+ ([nvm 권장](https://github.com/nvm-sh/nvm))
-- [Cloudflare 무료 계정](https://dash.cloudflare.com/sign-up)
-- 터미널 (Mac/Linux/WSL2)
-
-### 단계
+- Node.js 22+ (vitest 5 · vite 8 요구사항)
+- Rust ([rustup](https://rustup.rs)) + WASM 타깃, [wasm-pack](https://rustwasm.github.io/wasm-pack/installer/)
 
 ```bash
-# 1. 클론
-git clone https://github.com/seraparkdev/krpii.git
+rustup target add wasm32-unknown-unknown
+curl -sSfL https://rustwasm.github.io/wasm-pack/installer/init.sh | sh   # 또는 cargo install wasm-pack
+```
+
+### 빌드와 테스트
+
+```bash
+git clone https://github.com/seoyeon223/krpii.git
 cd krpii/krpii-gateway
-
-# 2. Node 의존성 설치
-npm install
-
-# 3. Cloudflare 로그인
-npx wrangler login
-# 브라우저가 자동으로 열림. "Allow Wrangler" 클릭.
-# WSL2에서 브라우저 안 열리면 출력된 URL을 윈도우 브라우저에 복붙.
-
-# 4. KV namespace 2개 생성
-npx wrangler kv namespace create "KEYS_KV"
-# 출력 예:
-# [[kv_namespaces]]
-# binding = "KEYS_KV"
-# id = "abc123..."  ← 메모
-
-npx wrangler kv namespace create "MAPPINGS_KV"
-# id = "def456..." ← 메모
-
-# 5. D1 데이터베이스 생성
-npx wrangler d1 create krpii-audit
-# database_id = "xxx-yyy-zzz" ← 메모
+npm ci
+npm run build:wasm     # ../krpii-detect → src/wasm/krpii_detect{.js,_bg.wasm}
+npm test
+node scripts/demo.mjs  # 마스킹 → mock LLM → 복원
 ```
 
-### wrangler.toml 수정
+> Rust를 설치하기 어렵다면 Docker로 빌드할 수 있습니다:
+> ```bash
+> docker run --rm -v "$PWD/..:/work" -w /work/krpii-gateway rust:1-slim sh -c \
+>   "apt-get update -qq && apt-get install -y -qq curl && \
+>    curl -sSfL https://rustwasm.github.io/wasm-pack/installer/init.sh | sh && \
+>    rustup target add wasm32-unknown-unknown && \
+>    wasm-pack build ../krpii-detect --release --target web --out-dir ../krpii-gateway/src/wasm --out-name krpii_detect --no-pack -- --features wasm"
+> ```
 
-`krpii-gateway/wrangler.toml`을 열어 3개 ID 채우기:
-
-```toml
-[[kv_namespaces]]
-binding = "KEYS_KV"
-id = "abc123..."        # ← Step 4의 첫 번째 출력
-
-[[kv_namespaces]]
-binding = "MAPPINGS_KV"
-id = "def456..."        # ← Step 4의 두 번째 출력
-
-[[d1_databases]]
-binding = "AUDIT_DB"
-database_name = "krpii-audit"
-database_id = "xxx-yyy-zzz"  # ← Step 5의 출력
-```
-
-### D1 스키마 적용
+### 로컬 Workers 런타임
 
 ```bash
-npx wrangler d1 execute krpii-audit --remote --file=./schema.sql
-# 묻는 거 있으면 y
-```
+npm run dev    # http://localhost:8787 (wrangler가 build:wasm을 먼저 실행)
 
-### Secrets 등록
-
-```bash
-# 봉투 암호화 마스터 키 (32바이트 랜덤)
-openssl rand -base64 32
-# 출력을 복사
-
-npx wrangler secret put KRPII_MASTER_KEY
-# 프롬프트 뜨면 위 값 붙여넣기 + Enter
-
-# NER 키 (옵션 1에선 사용 X, placeholder 등록)
-npx wrangler secret put NER_API_KEY
-# 입력: placeholder-not-using-ner
-```
-
-### 배포
-
-```bash
-npx wrangler deploy
-```
-
-성공 출력:
-```
-Total Upload: ~50 KiB / gzip: ~15 KiB
-Uploaded krpii-gateway (xx sec)
-Published krpii-gateway (xx sec)
-  https://krpii-gateway.YOUR-NAME.workers.dev
-```
-
-### 테스트
-
-```bash
-curl -X POST https://krpii-gateway.seraparkdev.workers.dev/demo/detect \
-  -H "Content-Type: application/json" \
-  -H "X-Demo-Key: krpii-demo-2026" \
-  -d '{"text":"환자 800101-1234567님이 010-1234-5678로 연락 주셨고 사업자번호 220-81-83676"}'
+curl -X POST http://localhost:8787/demo/detect \
+  -H "Content-Type: application/json" -H "X-Demo-Key: krpii-demo-2026" \
+  -d '{"text":"환자 800101-1000008님이 010-1234-5678로 연락, 사업자번호 220-81-83676"}'
 ```
 
 기대 응답:
 ```json
 {
-  "masked_text": "환자 ${RRN_001}님이 ${PHONE_MOBILE_001}로 연락 주셨고 사업자번호 ${BRN_001}",
+  "masked_text": "환자 ${RRN_001}님이 ${PHONE_MOBILE_001}로 연락, 사업자번호 ${BRN_001}",
   "detected_pii": [
-    {"type": "RRN", "count": 1, "checksum_valid": false},
-    {"type": "BRN", "count": 1, "checksum_valid": true},
-    {"type": "PHONE_MOBILE", "count": 1}
+    {"type": "RRN", "count": 1, "checksum_valid": true},
+    {"type": "PHONE_MOBILE", "count": 1},
+    {"type": "BRN", "count": 1, "checksum_valid": true}
   ],
-  "total_pii_count": 3,
-  "stage1_ms": 0
+  "total_pii_count": 3
 }
 ```
 
-✅ **옵션 1 완료**. PII 마스킹 데모 작동.
+> Windows Git Bash의 curl은 한글을 CP949로 보낼 수 있습니다. 결과가 깨지면 본문을 UTF-8 파일로 저장해 `--data-binary @req.json`으로 보내세요.
 
 ---
 
-## 🔑 옵션 2: 실제 LLM 호출
-
-옵션 1 완료 후 진행.
-
-### 필요한 것 추가
-- 다음 중 하나의 LLM API 키:
-  - [OpenAI](https://platform.openai.com/api-keys) (유료, $5 충전 권장)
-  - [Anthropic](https://console.anthropic.com) (유료)
-  - [Google AI Studio (Gemini)](https://aistudio.google.com/apikey) **무료, 추천**
-
-### Gemini 키로 시작 (무료)
+## 2. Cloudflare 배포 + 실제 LLM 호출
 
 ```bash
-# 1. https://aistudio.google.com/apikey 접속
-# 2. "Create API key" 클릭
-# 3. AIza... 로 시작하는 키 복사
+npx wrangler login
+
+# 가상키 저장소 (실제 LLM 키는 봉투 암호화되어 들어감)
+npx wrangler kv namespace create "KEYS_KV"       # 출력된 id → wrangler.toml
+
+# 감사 로그
+npx wrangler d1 create krpii-audit                # 출력된 database_id → wrangler.toml
+npx wrangler d1 execute krpii-audit --remote --file=./schema.sql
+
+# 마스터 키 (32바이트). 이 값은 가상키 발급에도 필요하니 안전한 곳에 보관
+openssl rand -base64 32
+npx wrangler secret put KRPII_MASTER_KEY
+
+npx wrangler deploy
+# → https://krpii-gateway.<your-subdomain>.workers.dev
 ```
 
-### 가상 키를 KV에 직접 등록
+> 토큰 매핑은 요청 메모리에서만 쓰므로 v0.1.0의 `MAPPINGS_KV`는 더 이상 만들 필요가 없습니다.
+
+### 가상키 발급
+
+실제 LLM 키를 마스터 키로 봉투 암호화한 JSON을 만들어 KV에 넣습니다.
 
 ```bash
-# 가상키 JSON 만들기 (Gemini용)
-cat > /tmp/test-key.json << 'EOF'
-{
-  "id": "kp_test_001",
-  "user_id": "test-user",
-  "name": "테스트 키 (Gemini)",
-  "upstream": "openai",
-  "upstream_base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
-  "real_key_encrypted": "PUT_YOUR_GEMINI_KEY_HERE",
-  "detection_mode": "balanced",
-  "block_on_pii": false,
-  "status": "active"
-}
-EOF
+KRPII_MASTER_KEY='<위에서 만든 값>' REAL_KEY='sk-...' \
+  node scripts/create-vkey.mjs --upstream openai --user me --mode fast > vkey.json
 
-# Gemini 키로 변경
-nano /tmp/test-key.json
-# real_key_encrypted 값을 AIza... 로 시작하는 키로 교체
+npx wrangler kv key put --binding=KEYS_KV --remote \
+  "vkey:$(node -p "require('./vkey.json').id")" "$(cat vkey.json)"
 
-# KV에 등록
-npx wrangler kv key put --binding=KEYS_KV \
-  "vkey:kp_test_001" \
-  "$(cat /tmp/test-key.json)" \
-  --remote
+node -p "require('./vkey.json').id"   # kp_... ← 클라이언트에 줄 가상키
+rm vkey.json
 ```
 
-### 테스트
+- `--upstream`: `openai` 또는 `anthropic`
+- `--mode`: `fast`(Stage 1만) 또는 `balanced`(NER 포함, 3단계 필요)
+- 차단 모드를 쓰려면 JSON의 `block_on_pii`를 `true`로 바꾸세요
+
+### 호출
 
 ```bash
-curl https://krpii-gateway.seraparkdev.workers.dev/v1/chat/completions \
-  -H "Authorization: Bearer kp_test_001" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "model": "gemini-2.5-flash",
-    "messages": [
-      {"role": "user", "content": "환자 800101-1234567님 진단 분석"}
-    ]
-  }'
+curl https://krpii-gateway.<your-subdomain>.workers.dev/v1/chat/completions \
+  -H "Authorization: Bearer kp_..." -H "Content-Type: application/json" \
+  -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"환자 800101-1000008 진료 요약 양식 만들어줘"}]}'
 ```
 
-> ⚠️ **현재 코드는 이 경로가 미완성**일 수 있습니다. PR 환영.
+Anthropic 가상키는 `base_url=https://krpii-gateway.<your-subdomain>.workers.dev`, `POST /v1/messages`로 호출합니다.
 
 ---
 
-## 🎨 옵션 3: 풀스택
+## 3. NER 서버 연결 (선택)
 
-### Supabase 셋업
+인명·주소까지 가려야 할 때만 필요합니다. **NER 서버로 텍스트(Stage 1 번호는 지운 상태)가 전송된다**는 점을 먼저 확인하세요 → [SECURITY.md](./SECURITY.md#ner-서버-위치--데이터-한국-체류-문구-삭제)
 
-1. [supabase.com](https://supabase.com) 가입
-2. 새 프로젝트 (Seoul 리전 선택)
-3. SQL Editor에서 `krpii-dashboard/supabase/schema.sql` 실행
-4. Project Settings → API에서 URL/anon key 복사
-
-### Dashboard 배포
-
-```bash
-cd krpii-dashboard
-
-cp .env.example .env.local
-# 채우기:
-# NEXT_PUBLIC_SUPABASE_URL=https://xxx.supabase.co
-# NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
-
-npm install
-npm run build
-
-# Vercel 배포
-npm i -g vercel
-vercel --prod
-```
-
-### NER 서버 배포 (옵션)
+### Fly.io (도쿄 리전)
 
 ```bash
 cd krpii-ner
-
-# Docker 필요 (Windows는 Docker Desktop)
-# Fly.io CLI 설치
-curl -L https://fly.io/install.sh | sh
-
-fly auth login
 fly launch --no-deploy
 fly secrets set NER_API_KEY=$(openssl rand -hex 32)
-fly deploy   # 첫 빌드 ~20분 (모델 다운로드)
+fly deploy     # 첫 빌드 때 모델 다운로드
 ```
 
-### Gateway에 NER 연결
+### 국내 리전에 직접 호스팅
+
+`krpii-ner/Dockerfile`은 일반 컨테이너 이미지이므로 AWS 서울, NCP 등 어디서든 실행할 수 있습니다. 메모리는 512MB 이상을 권장합니다.
 
 ```bash
-cd krpii-gateway
+docker build -t krpii-ner krpii-ner
+docker run -p 8080:8080 -e NER_API_KEY=... krpii-ner
+```
 
-# NER 서버 URL 환경변수 추가
-npx wrangler secret put NER_SERVICE_URL
-# 입력: https://krpii-ner.fly.dev
+### 게이트웨이에 연결
 
-# NER API 키 (Fly.io에서 설정한 값)
-npx wrangler secret put NER_API_KEY
-# 입력: [Fly.io에 설정한 값]
+`wrangler.toml`의 `[vars]`에 `NER_SERVICE_URL = "https://..."`을 추가하고:
 
-# 재배포
+```bash
+npx wrangler secret put NER_API_KEY   # NER 서버와 같은 값
 npx wrangler deploy
 ```
 
 ---
 
-## 🐛 트러블슈팅
+## 트러블슈팅
 
-### "Cannot find module './types'"
-파일 위치 확인:
-```bash
-ls krpii-gateway/src/
-# index.ts가 여기 있어야 함 (handlers/ 안 X)
-```
+| 증상 | 원인 / 해결 |
+|---|---|
+| `Stage 1 WASM module is not registered` | `npm run build:wasm`을 하지 않음 |
+| `wasm-pack: command not found` | wasm-pack 설치 또는 Docker 빌드 사용 |
+| `wasm-opt` 검증 실패 | `krpii-detect/Cargo.toml`의 `wasm-opt` 플래그 확인 (bulk-memory 활성화) |
+| KV/D1 접근 에러 | `wrangler.toml`에 placeholder ID가 남아 있음 |
+| 인증된 요청이 500 | `KRPII_MASTER_KEY`가 가상키를 만들 때와 다름 |
+| NER 서버 OOM | 메모리 512MB 이상 |
 
-### "Expected 0 type arguments, but got 1"
-TypeScript 버전 문제. `krpii-gateway/src/handlers/openai.ts` 의 typed handler 부분을 확인하고 generic 제거.
-
-### wrangler.toml의 ID가 placeholder 그대로
-배포는 되지만 KV/D1 접근 시 에러. `cat wrangler.toml`로 확인 후 진짜 ID로 교체.
-
-### npm install이 너무 오래 걸림
-WSL2 + Windows filesystem 조합이면 느림. `~/krpii` (WSL 홈)에서 작업하는지 확인.
-
-### Cloudflare 무료 한도 초과
-- Workers: 일 10만 요청
-- KV: 1000 GB-월 저장
-- D1: 5 GB 저장
-- 초과 시 자동 차단, 다음 날 reset
-
-### NER 서버 OOM (Out of Memory)
-Fly.io 머신을 512MB로 업그레이드:
-```toml
-[[vm]]
-memory = "512mb"
-```
-
-### Supabase 가입자 0명
-처음엔 정상. Magic Link 이메일이 spam 폴더 가는 경우 있음.
-
----
-
-## 🆘 도움 받기
-
-이 가이드로 막히면:
-
-1. [GitHub Issues](https://github.com/seraparkdev/krpii/issues) 검색
-2. 비슷한 이슈 있으면 댓글 추가
-3. 없으면 새 이슈 (에러 메시지 + 환경 정보 포함)
-
-응답 시간은 best-effort입니다.
+막히면 [Issues](https://github.com/seoyeon223/krpii/issues)에 에러 메시지와 환경을 남겨 주세요. 응답은 best-effort입니다.

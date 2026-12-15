@@ -1,5 +1,7 @@
 # KrPII Design Demo
 
+> 📦 **아카이브** — 상업화를 시도하던 시기(v0.1.0)에 만든 정적 시안입니다. 페이지 안의 요금제, 연락처(`krpii.io`), "데이터 한국 체류 보증", "검증된" 같은 문구는 현재 프로젝트 상태와 맞지 않습니다. 실제 정확도는 [benchmark](../benchmark/README.md), 보안 모델은 [SECURITY.md](../SECURITY.md)를 보세요.
+
 KrPII Gateway의 디자인 시스템 데모. 단일 HTML 파일.
 
 ## 미리보기

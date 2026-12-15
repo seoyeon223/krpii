@@ -74,8 +74,11 @@ htmlcov/
 tmp/
 
 # ─── Cloudflare Workers ───
-worker.js  # 자동 생성된 빌드 산출물
-.dev.vars  # wrangler 로컬 환경 변수
+# (줄 끝 주석은 gitignore에서 패턴의 일부가 되므로 주석은 윗줄에 쓴다)
+# 자동 생성된 빌드 산출물
+worker.js
+# wrangler 로컬 환경 변수 (시크릿)
+.dev.vars
 
 # ─── Fly.io ───
 .fly/

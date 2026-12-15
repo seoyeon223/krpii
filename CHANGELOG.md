@@ -7,12 +7,68 @@
 
 ## [Unreleased]
 
-### 알려진 미완성 사항
-- Gemini API 통합 미완료
-- Rust WASM Gateway 임베드 미완료 (TypeScript 폴백 사용 중)
-- NER 서버 + Gateway 연동 미검증
-- Supabase 인증 흐름 미완료
-- 의료 데이터셋 정확도 벤치마크 없음
+### Security
+- **도구 호출 경로 검사.** Anthropic `tool_result`·`tool_use.input`·`document`, OpenAI `tool_calls` 인자(JSON 문자열), `metadata` 등 그 밖의 필드를 검사하지 않던 문제. 필드를 골라 읽는 대신 본문 전체를 순회 (`lib/body.ts`). 응답의 도구 호출 인자 속 토큰도 복원. 검사할 수 없는 부분(이미지·PDF·thinking)은 `X-KrPII-Unscanned` 헤더로 알림
+- **NER 오프셋 단위 불일치.** Python(코드 포인트)과 JS(UTF-16) 차이로 이모지 뒤 인명이 일부 가려지지 않던 문제. 변환 후 글자가 일치하지 않으면 버림
+- **같은 PII 값의 탐지되지 않은 다른 출현이 그대로 나가던 문제** (cargo-fuzz 발견). 예: `6@8542574-534197 … 42574-534197`에서 뒤쪽만 계좌로 탐지되고 앞쪽은 숫자가 붙어 그대로 전송. 이제 한 번 PII로 판정된 값(6자 이상)은 요청 전체에서 모든 출현을 같은 토큰으로 가림 (Rust `propagate_known_values`, TS `MaskingSession`)
+
+- **의존성 취약점 정리.** `hono` 4.12 → 4.13.27 (런타임, 권고 16건), `vitest` 2 → 5·`wrangler` 3 → 4 (개발 도구, critical 2건), Rust `cargo update` (`serde_json` 등 3건). `npm audit`·`cargo audit` 0건
+- **NER 서버 공급망 고정.** `requirements.lock`(sha256 해시) + `--require-hashes`, 모델 커밋 해시 고정 + safetensors만 로드, 실행 시 Hugging Face 오프라인
+
+### Changed
+- GitHub Actions를 최신 버전 커밋 SHA로 고정 (Node 20 액션은 2026-06부터 러너에서 실패), 워크플로 토큰 읽기 전용
+- CI Node 20 → 22 (vitest 5 요구), wasm-pack·cargo-fuzz는 체크섬 검증 설치 액션으로
+- `wrangler.toml` rate limit: `[[unsafe.bindings]]` → `[[ratelimits]]`
+- NER 서버를 요청당 한 번만 호출 (본문의 텍스트를 이어 붙여 보내고 위치를 나눔)
+- 요청 본문의 모든 텍스트를 먼저 탐지·등록한 뒤 마스킹 — 뒤 메시지에서 탐지된 값이 앞 메시지에서도 가려짐
+
+### Fixed
+- NER Docker 이미지가 시작되지 않던 문제 (실행 사용자 홈과 패키지 경로 불일치로 `uvicorn` import 실패). CI에 이미지 기동·추론 스모크 테스트 추가
+- OpenAI 스트림 강등 시 `tool_calls`가 빠지던 문제
+- Rust `unmask`가 다중 패스여서 복원된 값 안의 토큰 모양 문자열이 다시 치환되던 문제 (proptest 발견)
+- 제로폭 문자만 있는 구간에서 `normalize::to_original`이 start > end를 돌려주던 문제 (proptest 발견)
+
+### Added
+- 속성 기반 테스트: `krpii-detect/tests/properties.rs` (proptest), `krpii-gateway/tests/properties.test.ts` (fast-check)
+- 커버리지 기반 퍼징: `krpii-detect/fuzz/` (cargo-fuzz, `detect`·`mask_roundtrip` 타깃, 발견 입력을 시드로 보존)
+- CI: 퍼징 job (타깃당 60초)
+- CI 보안 스캔: `security.yml` (cargo audit, npm audit + signatures, pip-audit, gitleaks, zizmor, 매주), `codeql.yml` (JS/TS·Python·Rust·Actions), `dependabot.yml`
+- `tests/tool-scan.test.ts`: 도구 호출 경로 12건, 본문 순회 속성 테스트
+
+## [0.2.0] - 2026-12-15
+
+### Security
+- **토큰 복원 테넌트 격리 수정.** 매핑을 클라이언트가 정할 수 있는 `x-request-id` 키로 KV에 저장하고, 메시지마다 토큰 번호를 다시 매겨 덮어쓰던 문제. 프롬프트 인젝션으로 다른 테넌트의 주민번호가 복원되는 것을 재현(`tests/isolation.test.ts`)하고 수정. 자세한 내용은 SECURITY.md
+  - 요청당 `MaskingSession` 하나를 모든 메시지가 공유
+  - 매핑을 KV에 저장하지 않음 (`MAPPINGS_KV` 바인딩 삭제)
+  - 요청 ID는 서버에서 생성
+- Stage 3(LLM 폴백) stub 삭제. 원문을 외부 LLM에 보내는 탐지 단계는 두지 않음
+- NER 서버에는 Stage 1이 찾은 영역을 `#`로 지운 텍스트만 전송 (인명 재현율도 62.5% → 69.1%)
+- NER 서버 API 키 상수 시간 비교
+- 감사 로그 `region`에 하드코딩된 `icn` 대신 실제 처리 데이터센터(`request.cf.colo`) 기록
+
+### Fixed
+- **krpii-detect가 모든 탐지 호출에서 panic 하던 문제.** `regex`를 `default-features = false`로 쓰면서 유니코드 `\d`·`\s`를 사용해 정규식 컴파일이 실패. CI의 `continue-on-error`가 이를 가리고 있었음
+- 붙어 있는 두 PII 중 두 번째를 놓치던 문제 (`010-1234-5678,010-2222-3333`)
+- 한글 조사가 바로 붙은 이메일을 놓치던 문제 (`hong@hospital.kr로`)
+- 외국인등록번호가 주민등록번호로 분류되던 문제
+- 계좌번호: 국민 6-2-6, 우리 4-3-6, 카카오뱅크 4-2-7 형식 미탐지 (재현율 40.6% → 100%)
+- 신용카드: 날짜형 주문번호를 카드로 오인 (예측 정밀도 76.7% → 96.6%)
+- 은행 약칭 키워드("우리", "하나" 등)가 일반 단어와 겹치던 문제
+- `wrangler.toml`이 셸 heredoc으로 감싸져 있어 TOML로 읽히지 않던 문제, `RATE_LIMITER` 바인딩 누락
+- Rust → JS 오프셋 단위 불일치 (UTF-8 바이트 → UTF-16)
+
+### Added
+- **Rust WASM 게이트웨이 통합.** TypeScript 폴백 제거, WASM 미초기화 시 fail-closed
+- 탐지 전 정규화: 제로폭 문자, 전각 숫자, 대시 변형, 숫자 사이 `/ ~ ·`, 한 글자씩 띄운 숫자열 (우회 탐지율 0% → 100%)
+- 차세대 여권번호(M123A4567), 070 인터넷전화
+- `benchmark/`: 합성 데이터셋 생성기, Presidio 비교, 우회 테스트셋, 채점 스크립트, 결과
+- `scripts/create-vkey.mjs`: 가상키 발급, `scripts/demo.mjs`: 터미널 데모
+- CI: WASM 빌드, 타입체크, 벤치마크 재현성 검사. `continue-on-error` 제거
+
+### Removed
+- 문서의 과장된 문구 ("위반 위험 없이", "데이터 한국 체류", "글로벌 도구가 못 잡는", "< 1ms" 등)
+- 저장소에 없는 `krpii-dashboard`, `ARCHITECTURE.md`, `FILE_INDEX.md` 참조, Gemini·결제 등 사업용 로드맵 항목
 
 ## [0.1.0] - 2026-05-24
 
@@ -43,7 +99,7 @@
 - 청크 분할 (긴 텍스트 처리)
 - 단위 테스트 13/13 통과
 
-#### krpii-dashboard (Next.js UI)
+#### krpii-dashboard (Next.js UI) — 이 저장소에는 포함되지 않음
 - 5개 페이지: 개요, 가상키, 감사 로그, 요금, 설정
 - 한국어 PII 라벨 (PiiBadge 컴포넌트)
 - 디자인 시스템: Pretendard + Fraunces + JetBrains Mono
@@ -75,6 +131,6 @@
 
 ## 기여자
 
-이 프로젝트는 [seraparkdev]에 의해 시작되었습니다.
+이 프로젝트는 [seoyeon223](https://github.com/seoyeon223)가 시작했습니다.
 
-기여자 목록은 [GitHub Contributors](https://github.com/[your-username]/krpii/graphs/contributors) 페이지를 참조하세요.
+기여자 목록은 [GitHub Contributors](https://github.com/seoyeon223/krpii/graphs/contributors) 페이지를 참조하세요.

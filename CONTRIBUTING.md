@@ -28,7 +28,7 @@
 ```markdown
 **환경**:
 - OS: macOS 14.x / Ubuntu 22.04 / WSL2 등
-- Node 버전: v20.x
+- Node 버전: v22.x (CI와 동일)
 - 어느 프로젝트: krpii-gateway / krpii-ner / 등
 
 **재현 단계**:
@@ -73,7 +73,7 @@
 새 기능/버그 수정에는 테스트 추가:
 
 ```bash
-# Gateway
+# Gateway (최초 1회 npm run build:wasm)
 cd krpii-gateway && npm test
 
 # NER 서버
@@ -115,13 +115,15 @@ chore: 의존성 업데이트
 ```markdown
 ## [Unreleased]
 ### Added
-- 운전면허번호 패턴 추가 (@your-name #15)
+- 운전면허번호 패턴 추가 (@깃허브아이디 #15)
 
 ### Fixed
-- BRN 체크섬 첫 자리 0 처리 (@your-name #18)
+- BRN 체크섬 첫 자리 0 처리 (@깃허브아이디 #18)
 ```
 
 ## 🧪 PII 패턴 추가 가이드
+
+탐지 로직은 **`krpii-detect`(Rust) 한 곳에만** 있습니다. 게이트웨이는 이를 WASM으로 빌드해 씁니다. 아래 예시는 개념 설명용 TypeScript이고, 실제 구현은 `krpii-detect/src/patterns.rs`, `detector.rs`, 테스트는 같은 파일의 `#[cfg(test)]`에 추가합니다.
 
 새 한국 PII 패턴을 추가할 때:
 
@@ -129,7 +131,7 @@ chore: 의존성 업데이트
 
 ```typescript
 // 형식: XXX-XX-XXXXX
-// 예시: 220-81-83676 (네이버)
+// 예시: 220-81-83676 (체크섬을 통과하는 공개 예시 번호)
 // 길이: 10자리 숫자 + 하이픈 2개
 // 체크섬: 있음 (가중치 [1,3,7,1,3,7,1,3,5])
 ```
@@ -174,16 +176,16 @@ describe("BRN detection", () => {
 });
 ```
 
-### 5. 한국어 라벨
+### 5. 벤치마크로 확인
 
-`krpii-dashboard/components/PiiBadge.tsx`에 라벨 추가:
+패턴을 바꿨다면 정확도와 오탐이 어떻게 변했는지 PR에 적어 주세요.
 
-```typescript
-export const PII_META = {
-  // ...
-  YOUR_NEW_TYPE: { ko: "사업자번호", category: "identity" },
-};
+```bash
+node benchmark/run_stage1.mjs && python benchmark/score.py
+python benchmark/evasion.py score   # 우회 테스트셋
 ```
+
+새 형식을 지원한다면 `benchmark/generate_dataset.py`에 그 형식(정답)과 헷갈리기 쉬운 숫자(decoy)를 함께 추가해 주세요.
 
 ## 🔐 보안 이슈
 
