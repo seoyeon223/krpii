@@ -21,6 +21,7 @@ from .labels import MIN_CONFIDENCE, map_label
 logger = logging.getLogger(__name__)
 
 DEFAULT_MODEL = "Leo97/KoELECTRA-small-v3-modu-ner"
+DEFAULT_REVISION = "bb9d562674e260712d9779f140ff5564a9e44d36"  # 2026-12-15 확인
 
 
 @dataclass
@@ -49,14 +50,20 @@ class NerModel:
 
     def __init__(self) -> None:
         model_name = os.environ.get("NER_MODEL", DEFAULT_MODEL)
-        logger.info("Loading NER model: %s", model_name)
+        # 공급망: 모델은 커밋 해시로 고정하고 safetensors만 읽는다.
+        # 저장소 main 브랜치가 바뀌어도 검증한 가중치만 쓰고, pickle(pytorch_model.bin)은
+        # 로드 시 임의 코드를 실행할 수 있으므로 쓰지 않는다. Dockerfile의 NER_MODEL_REVISION과 같아야 한다.
+        revision = os.environ.get("NER_MODEL_REVISION", DEFAULT_REVISION)
+        logger.info("Loading NER model: %s@%s", model_name, revision[:12])
 
         # CPU 사용 강제 — Fly.io shared CPU는 GPU 없음, 메모리 절약
         self.device = torch.device("cpu")
         torch.set_num_threads(int(os.environ.get("TORCH_THREADS", "2")))
 
-        self.tokenizer = AutoTokenizer.from_pretrained(model_name)
-        self.model = AutoModelForTokenClassification.from_pretrained(model_name)
+        self.tokenizer = AutoTokenizer.from_pretrained(model_name, revision=revision)
+        self.model = AutoModelForTokenClassification.from_pretrained(
+            model_name, revision=revision, use_safetensors=True
+        )
         self.model.eval()
         # PyTorch 2.x — 추론 최적화
         if hasattr(torch, "compile") and os.environ.get("TORCH_COMPILE") == "1":

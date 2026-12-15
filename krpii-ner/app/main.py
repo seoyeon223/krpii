@@ -10,11 +10,17 @@ KrPII NER Service — FastAPI.
   X-API-Key 헤더 — Gateway 환경변수 NER_API_KEY와 일치해야 함.
   Gateway만 호출 — 외부 노출 금지.
 
-성능:
-  - 단일 요청: ~50-200ms (CPU)
+로그 정책:
+  - 요청 본문(원문 텍스트)과 탐지 결과(matched_text)는 어떤 로그에도 남기지 않는다.
+  - uvicorn 접근 로그는 Dockerfile에서 --no-access-log 로 끈다.
+  - 예외 로그는 스택 트레이스만 남기며, 원문을 메시지에 넣지 않는다.
+
+성능 (benchmark/ 실측, 로컬 CPU 프로세스 내 추론, 평균 61자 문서):
+  - p50 ~10ms, p95 ~20ms (네트워크 왕복 제외)
   - 동시 처리: uvicorn workers 1~2개 (메모리 제약)
 """
 
+import hmac
 import logging
 import os
 import time
@@ -75,7 +81,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="KrPII NER Service",
-    version="0.1.0",
+    version="0.2.0",
     lifespan=lifespan,
     # API 문서 비공개 (운영시 None으로 설정 권장)
     docs_url=None if os.environ.get("ENV") == "production" else "/docs",
@@ -99,7 +105,8 @@ async def auth_middleware(request: Request, call_next):
         return await call_next(request)
     if API_KEY:
         provided = request.headers.get("x-api-key", "")
-        if provided != API_KEY:
+        # 상수 시간 비교 (타이밍으로 키를 한 글자씩 추측하는 공격 방지)
+        if not hmac.compare_digest(provided.encode(), API_KEY.encode()):
             return JSONResponse(
                 status_code=401,
                 content={"error": "invalid api key"},

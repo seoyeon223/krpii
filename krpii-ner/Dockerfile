@@ -5,22 +5,23 @@ FROM python:3.11-slim AS builder
 
 WORKDIR /build
 
-# torch CPU 버전만 (GPU 버전은 1GB+, 우린 안 씀)
-RUN pip install --no-cache-dir --upgrade pip
-
-COPY pyproject.toml ./
-RUN pip install --no-cache-dir --user \
+# 의존성은 requirements.lock(버전 + sha256 해시 고정)으로만 설치한다.
+#   - 빌드마다 다른 버전이 들어오지 않고, 받은 파일이 lock과 다르면 설치가 실패한다 (--require-hashes)
+#   - lock 갱신: requirements.lock 맨 위 주석 참고
+COPY requirements.lock ./
+RUN pip install --no-cache-dir --user --require-hashes --no-deps \
+    --index-url https://pypi.org/simple \
     --extra-index-url https://download.pytorch.org/whl/cpu \
-    "torch>=2.4.0" "transformers>=4.45.0" "tokenizers>=0.20.0" \
-    "fastapi>=0.115.0" "uvicorn[standard]>=0.32.0" \
-    "pydantic>=2.9.0" "numpy>=1.26.0"
+    -r requirements.lock
 
 # 모델을 빌드 시 다운로드 — 콜드 스타트 가속
+# 모델도 커밋 해시로 고정, safetensors만 받는다 (app/ner.py DEFAULT_REVISION과 같아야 함)
 ARG NER_MODEL=Leo97/KoELECTRA-small-v3-modu-ner
+ARG NER_MODEL_REVISION=bb9d562674e260712d9779f140ff5564a9e44d36
 ENV HF_HOME=/build/.hf_cache
 RUN python -c "from transformers import AutoTokenizer, AutoModelForTokenClassification; \
-    AutoTokenizer.from_pretrained('${NER_MODEL}'); \
-    AutoModelForTokenClassification.from_pretrained('${NER_MODEL}')"
+    AutoTokenizer.from_pretrained('${NER_MODEL}', revision='${NER_MODEL_REVISION}'); \
+    AutoModelForTokenClassification.from_pretrained('${NER_MODEL}', revision='${NER_MODEL_REVISION}', use_safetensors=True)"
 
 # ────────────────────────────────────────────────────
 # Stage 2: 실행 이미지 (최소화)
@@ -41,9 +42,13 @@ WORKDIR /app
 COPY --from=builder /root/.local /home/krpii/.local
 COPY --from=builder /build/.hf_cache /home/krpii/.cache/huggingface
 
+# 실행 사용자의 홈은 /app 이라 기본 user site(~/.local)가 /app/.local 이 된다.
+# 패키지를 복사한 위치를 명시하지 않으면 uvicorn import가 실패한다 (이전 이미지는 기동 불가였다).
 ENV PATH=/home/krpii/.local/bin:$PATH \
+    PYTHONUSERBASE=/home/krpii/.local \
     PYTHONUNBUFFERED=1 \
     HF_HOME=/home/krpii/.cache/huggingface \
+    HF_HUB_OFFLINE=1 \
     TORCH_THREADS=2 \
     ENV=production \
     PORT=8080
