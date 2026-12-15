@@ -1,6 +1,6 @@
 [package]
 name = "krpii-detect"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Korean PII detection with regex + checksum validation"
 license = "MIT"
@@ -26,3 +26,11 @@ opt-level = 3
 lto = true
 codegen-units = 1
 strip = true
+
+# rustc 1.82+ 는 wasm32 타깃에서 bulk-memory / nontrapping-fptoint 를 기본 사용.
+# wasm-pack이 내려받는 wasm-opt는 이 기능을 명시해야 검증을 통과한다.
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = ["-O", "--enable-bulk-memory", "--enable-nontrapping-float-to-int", "--enable-sign-ext"]
+
+[dev-dependencies]
+proptest = "1"

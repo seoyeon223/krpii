@@ -1,14 +1,17 @@
 //! 메인 PII 탐지 엔진.
 //!
 //! 사용 예:
-//! ```ignore
+//! ```
+//! use krpii_detect::Detector;
 //! let detector = Detector::new();
 //! let matches = detector.detect("연락처: 010-1234-5678, 주민번호 800101-1234567");
+//! assert_eq!(matches.len(), 2);
 //! ```
 
 use crate::checksum::*;
 use crate::patterns::*;
 use crate::types::*;
+use regex::Regex;
 
 pub struct Detector {
     options: DetectOptions,
@@ -27,23 +30,57 @@ impl Detector {
 
     /// 텍스트에서 모든 PII를 탐지하고 위치/타입/신뢰도를 반환.
     /// 중복 영역은 우선순위에 따라 해소됨 (RRN > ARN > CRN 등).
+    /// 위치(start/end)는 **원본** 텍스트의 UTF-8 바이트 오프셋, matched_text는 원본 부분 문자열.
+    ///
+    /// 내부적으로 정규화된 텍스트(제로폭 제거, 전각→반각 등, normalize.rs)에서 탐지한다.
     pub fn detect(&self, text: &str) -> Vec<PiiMatch> {
+        let n = crate::normalize::normalize(text);
+        let mut matches = self.detect_raw(&n.text);
+        if n.text != text {
+            for m in &mut matches {
+                let (s, e) = n.to_original(m.start, m.end);
+                m.start = s;
+                m.end = e;
+                m.matched_text = text[s..e].to_string();
+            }
+        }
+        matches
+    }
+
+    fn detect_raw(&self, text: &str) -> Vec<PiiMatch> {
         let mut matches = Vec::new();
 
-        // 우선순위 높은 순으로 탐지 (긴 매치 / 체크섬 강한 것 먼저)
-        self.detect_rrn(text, &mut matches);
-        self.detect_arn(text, &mut matches);
+        self.detect_rrn_like(text, &RRN_PATTERN, EntityType::Rrn, &mut matches);
+        self.detect_rrn_like(text, &ARN_PATTERN, EntityType::Arn, &mut matches);
         self.detect_crn(text, &mut matches);
         self.detect_brn(text, &mut matches);
-        self.detect_driver_license(text, &mut matches);
+        self.detect_context_required(
+            text,
+            &DRIVER_LICENSE_PATTERN,
+            EntityType::DriverLicense,
+            context::DRIVER_LICENSE_KEYWORDS,
+            &mut matches,
+        );
         self.detect_passport(text, &mut matches);
         self.detect_credit_card(text, &mut matches);
-        self.detect_phone_mobile(text, &mut matches);
-        self.detect_phone_landline(text, &mut matches);
-        self.detect_email(text, &mut matches);
-        self.detect_ipv4(text, &mut matches);
-        self.detect_bank_account(text, &mut matches);
-        self.detect_health_insurance(text, &mut matches);
+        self.detect_plain(text, &PHONE_MOBILE_PATTERN, EntityType::PhoneMobile, Boundary::Digit, &mut matches);
+        self.detect_plain(text, &PHONE_LANDLINE_PATTERN, EntityType::PhoneLandline, Boundary::Digit, &mut matches);
+        self.detect_plain(text, &EMAIL_PATTERN, EntityType::Email, Boundary::None, &mut matches);
+        self.detect_plain(text, &IPV4_PATTERN, EntityType::Ipv4, Boundary::Ipv4, &mut matches);
+        self.detect_context_required(
+            text,
+            &BANK_ACCOUNT_PATTERN,
+            EntityType::BankAccount,
+            context::BANK_ACCOUNT_KEYWORDS,
+            &mut matches,
+        );
+        self.detect_context_required(
+            text,
+            &HEALTH_INSURANCE_PATTERN,
+            EntityType::HealthInsurance,
+            context::HEALTH_INSURANCE_KEYWORDS,
+            &mut matches,
+        );
 
         // 엔티티 타입 필터링
         if let Some(allowed) = &self.options.entity_types {
@@ -61,264 +98,109 @@ impl Detector {
         matches
     }
 
-    fn detect_rrn(&self, text: &str, out: &mut Vec<PiiMatch>) {
-        for caps in RRN_PATTERN.captures_iter(text) {
-            if let Some(m) = caps.get(1) {
-                let matched = m.as_str().to_string();
-                let confidence = match validate_rrn_checksum(&matched) {
-                    Some(true) => {
-                        if context::has_context(text, m.start(), context::RRN_KEYWORDS) {
-                            Confidence::HighWithContext
-                        } else {
-                            Confidence::ChecksumValid
-                        }
-                    }
-                    Some(false) => {
-                        if !self.options.include_checksum_failed {
-                            continue;
-                        }
-                        if context::has_context(text, m.start(), context::RRN_KEYWORDS) {
-                            Confidence::HighWithContext
-                        } else {
-                            Confidence::ChecksumFailed
-                        }
-                    }
-                    None => continue, // 형식 자체가 잘못됨 (날짜 무효 등)
-                };
-                out.push(PiiMatch {
-                    entity_type: EntityType::Rrn,
-                    start: m.start(),
-                    end: m.end(),
-                    matched_text: matched,
-                    confidence,
-                });
+    /// 주민등록번호 / 외국인등록번호.
+    /// 2020.10 이후 발급분은 체크섬이 맞지 않으므로 체크섬 실패도 기본적으로 보고 (fail-safe).
+    fn detect_rrn_like(&self, text: &str, re: &Regex, et: EntityType, out: &mut Vec<PiiMatch>) {
+        let (validate, keywords): (fn(&str) -> Option<bool>, &[&str]) = match et {
+            EntityType::Arn => (validate_arn_checksum, context::ARN_KEYWORDS),
+            _ => (validate_rrn_checksum, context::RRN_KEYWORDS),
+        };
+        for m in find_bounded(re, text, Boundary::Digit) {
+            let valid = match validate(m.as_str()) {
+                None => continue, // 형식 자체가 잘못됨 (날짜 무효 등)
+                Some(v) => v,
+            };
+            if !valid && !self.options.include_checksum_failed {
+                continue;
             }
-        }
-    }
-
-    fn detect_arn(&self, text: &str, out: &mut Vec<PiiMatch>) {
-        for caps in ARN_PATTERN.captures_iter(text) {
-            if let Some(m) = caps.get(1) {
-                let matched = m.as_str().to_string();
-                let confidence = match validate_arn_checksum(&matched) {
-                    Some(true) => Confidence::ChecksumValid,
-                    Some(false) => {
-                        if !self.options.include_checksum_failed {
-                            continue;
-                        }
-                        if context::has_context(text, m.start(), context::ARN_KEYWORDS) {
-                            Confidence::HighWithContext
-                        } else {
-                            Confidence::ChecksumFailed
-                        }
-                    }
-                    None => continue,
-                };
-                out.push(PiiMatch {
-                    entity_type: EntityType::Arn,
-                    start: m.start(),
-                    end: m.end(),
-                    matched_text: matched,
-                    confidence,
-                });
-            }
+            let confidence = if context::has_context(text, m.start(), keywords) {
+                Confidence::HighWithContext
+            } else if valid {
+                Confidence::ChecksumValid
+            } else {
+                Confidence::ChecksumFailed
+            };
+            out.push(PiiMatch::new(et, &m, confidence, Some(valid)));
         }
     }
 
     fn detect_brn(&self, text: &str, out: &mut Vec<PiiMatch>) {
-        for caps in BRN_PATTERN.captures_iter(text) {
-            if let Some(m) = caps.get(1) {
-                let matched = m.as_str().to_string();
-                let confidence = match validate_brn_checksum(&matched) {
-                    Some(true) => {
-                        if context::has_context(text, m.start(), context::BRN_KEYWORDS) {
-                            Confidence::HighWithContext
-                        } else {
-                            Confidence::ChecksumValid
-                        }
-                    }
-                    // BRN은 체크섬 강제 — 통과 못하면 다른 10자리 숫자일 가능성 큼
-                    _ => continue,
-                };
-                out.push(PiiMatch {
-                    entity_type: EntityType::Brn,
-                    start: m.start(),
-                    end: m.end(),
-                    matched_text: matched,
-                    confidence,
-                });
+        for m in find_bounded(&BRN_PATTERN, text, Boundary::Digit) {
+            // BRN은 체크섬 강제 — 통과 못하면 다른 10자리 숫자일 가능성 큼
+            if validate_brn_checksum(m.as_str()) != Some(true) {
+                continue;
             }
+            let confidence = if context::has_context(text, m.start(), context::BRN_KEYWORDS) {
+                Confidence::HighWithContext
+            } else {
+                Confidence::ChecksumValid
+            };
+            out.push(PiiMatch::new(EntityType::Brn, &m, confidence, Some(true)));
         }
     }
 
     fn detect_crn(&self, text: &str, out: &mut Vec<PiiMatch>) {
-        for caps in CRN_PATTERN.captures_iter(text) {
-            if let Some(m) = caps.get(1) {
-                let matched = m.as_str().to_string();
-                if let Some(true) = validate_crn_checksum(&matched) {
-                    let confidence = if context::has_context(text, m.start(), context::CRN_KEYWORDS)
-                    {
-                        Confidence::HighWithContext
-                    } else {
-                        Confidence::ChecksumValid
-                    };
-                    out.push(PiiMatch {
-                        entity_type: EntityType::Crn,
-                        start: m.start(),
-                        end: m.end(),
-                        matched_text: matched,
-                        confidence,
-                    });
-                }
-                // 체크섬 실패 시 무시 (RRN과 형태 비슷해서 충돌 방지)
-            }
-        }
-    }
-
-    fn detect_driver_license(&self, text: &str, out: &mut Vec<PiiMatch>) {
-        for caps in DRIVER_LICENSE_PATTERN.captures_iter(text) {
-            if let Some(m) = caps.get(1) {
-                // 컨텍스트 키워드 없으면 오탐 위험 큼 — 컨텍스트 있을 때만 보고
-                if !context::has_context(text, m.start(), context::DRIVER_LICENSE_KEYWORDS) {
-                    continue;
-                }
-                out.push(PiiMatch {
-                    entity_type: EntityType::DriverLicense,
-                    start: m.start(),
-                    end: m.end(),
-                    matched_text: m.as_str().to_string(),
-                    confidence: Confidence::HighWithContext,
-                });
+        // 법인번호 체크섬은 10개 중 1개꼴로 우연히 통과하므로 컨텍스트 키워드까지 요구
+        for m in find_bounded(&CRN_PATTERN, text, Boundary::Digit) {
+            if validate_crn_checksum(m.as_str()) == Some(true)
+                && context::has_context(text, m.start(), context::CRN_KEYWORDS)
+            {
+                out.push(PiiMatch::new(EntityType::Crn, &m, Confidence::HighWithContext, Some(true)));
             }
         }
     }
 
     fn detect_passport(&self, text: &str, out: &mut Vec<PiiMatch>) {
-        for caps in PASSPORT_PATTERN.captures_iter(text) {
-            if let Some(m) = caps.get(1) {
-                let confidence =
-                    if context::has_context(text, m.start(), context::PASSPORT_KEYWORDS) {
-                        Confidence::HighWithContext
-                    } else {
-                        Confidence::PatternOnly
-                    };
-                out.push(PiiMatch {
-                    entity_type: EntityType::Passport,
-                    start: m.start(),
-                    end: m.end(),
-                    matched_text: m.as_str().to_string(),
-                    confidence,
-                });
-            }
+        for m in find_bounded(&PASSPORT_PATTERN, text, Boundary::AlphaNum) {
+            let confidence = if context::has_context(text, m.start(), context::PASSPORT_KEYWORDS) {
+                Confidence::HighWithContext
+            } else {
+                Confidence::PatternOnly
+            };
+            out.push(PiiMatch::new(EntityType::Passport, &m, confidence, None));
         }
     }
 
     fn detect_credit_card(&self, text: &str, out: &mut Vec<PiiMatch>) {
-        for caps in CREDIT_CARD_PATTERN.captures_iter(text) {
-            if let Some(m) = caps.get(1) {
-                let matched = m.as_str().to_string();
-                match validate_luhn(&matched) {
-                    Some(true) => {
-                        out.push(PiiMatch {
-                            entity_type: EntityType::CreditCard,
-                            start: m.start(),
-                            end: m.end(),
-                            matched_text: matched,
-                            confidence: Confidence::ChecksumValid,
-                        });
-                    }
-                    _ => continue, // Luhn 실패면 거의 무조건 다른 숫자
+        for m in find_bounded(&CREDIT_CARD_PATTERN, text, Boundary::Digit) {
+            // Luhn 실패면 거의 무조건 다른 숫자
+            if validate_luhn(m.as_str()) == Some(true) {
+                out.push(PiiMatch::new(EntityType::CreditCard, &m, Confidence::ChecksumValid, Some(true)));
+            }
+        }
+    }
+
+    fn detect_plain(
+        &self,
+        text: &str,
+        re: &Regex,
+        et: EntityType,
+        boundary: Boundary,
+        out: &mut Vec<PiiMatch>,
+    ) {
+        for m in find_bounded(re, text, boundary) {
+            out.push(PiiMatch::new(et, &m, Confidence::PatternOnly, None));
+        }
+    }
+
+    /// 형식만으로는 다른 숫자와 구분이 안 돼서 컨텍스트 키워드가 있을 때만 보고하는 타입
+    fn detect_context_required(
+        &self,
+        text: &str,
+        re: &Regex,
+        et: EntityType,
+        keywords: &[&str],
+        out: &mut Vec<PiiMatch>,
+    ) {
+        for m in find_bounded(re, text, Boundary::Digit) {
+            if et == EntityType::BankAccount {
+                let n = m.as_str().bytes().filter(u8::is_ascii_digit).count();
+                if !(10..=14).contains(&n) {
+                    continue;
                 }
             }
-        }
-    }
-
-    fn detect_phone_mobile(&self, text: &str, out: &mut Vec<PiiMatch>) {
-        for caps in PHONE_MOBILE_PATTERN.captures_iter(text) {
-            if let Some(m) = caps.get(1) {
-                out.push(PiiMatch {
-                    entity_type: EntityType::PhoneMobile,
-                    start: m.start(),
-                    end: m.end(),
-                    matched_text: m.as_str().to_string(),
-                    confidence: Confidence::PatternOnly,
-                });
-            }
-        }
-    }
-
-    fn detect_phone_landline(&self, text: &str, out: &mut Vec<PiiMatch>) {
-        for caps in PHONE_LANDLINE_PATTERN.captures_iter(text) {
-            if let Some(m) = caps.get(1) {
-                out.push(PiiMatch {
-                    entity_type: EntityType::PhoneLandline,
-                    start: m.start(),
-                    end: m.end(),
-                    matched_text: m.as_str().to_string(),
-                    confidence: Confidence::PatternOnly,
-                });
-            }
-        }
-    }
-
-    fn detect_email(&self, text: &str, out: &mut Vec<PiiMatch>) {
-        for caps in EMAIL_PATTERN.captures_iter(text) {
-            if let Some(m) = caps.get(1) {
-                out.push(PiiMatch {
-                    entity_type: EntityType::Email,
-                    start: m.start(),
-                    end: m.end(),
-                    matched_text: m.as_str().to_string(),
-                    confidence: Confidence::PatternOnly,
-                });
-            }
-        }
-    }
-
-    fn detect_ipv4(&self, text: &str, out: &mut Vec<PiiMatch>) {
-        for caps in IPV4_PATTERN.captures_iter(text) {
-            if let Some(m) = caps.get(1) {
-                out.push(PiiMatch {
-                    entity_type: EntityType::Ipv4,
-                    start: m.start(),
-                    end: m.end(),
-                    matched_text: m.as_str().to_string(),
-                    confidence: Confidence::PatternOnly,
-                });
-            }
-        }
-    }
-
-    fn detect_bank_account(&self, text: &str, out: &mut Vec<PiiMatch>) {
-        // 계좌번호는 컨텍스트 키워드 필수 (안 그러면 오탐 폭증)
-        for caps in BANK_ACCOUNT_PATTERN.captures_iter(text) {
-            if let Some(m) = caps.get(1) {
-                if context::has_context(text, m.start(), context::BANK_ACCOUNT_KEYWORDS) {
-                    out.push(PiiMatch {
-                        entity_type: EntityType::BankAccount,
-                        start: m.start(),
-                        end: m.end(),
-                        matched_text: m.as_str().to_string(),
-                        confidence: Confidence::HighWithContext,
-                    });
-                }
-            }
-        }
-    }
-
-    fn detect_health_insurance(&self, text: &str, out: &mut Vec<PiiMatch>) {
-        // 건강보험증번호는 컨텍스트 키워드 필수
-        for caps in HEALTH_INSURANCE_PATTERN.captures_iter(text) {
-            if let Some(m) = caps.get(1) {
-                if context::has_context(text, m.start(), context::HEALTH_INSURANCE_KEYWORDS) {
-                    out.push(PiiMatch {
-                        entity_type: EntityType::HealthInsurance,
-                        start: m.start(),
-                        end: m.end(),
-                        matched_text: m.as_str().to_string(),
-                        confidence: Confidence::HighWithContext,
-                    });
-                }
+            if context::has_context(text, m.start(), keywords) {
+                out.push(PiiMatch::new(et, &m, Confidence::HighWithContext, None));
             }
         }
     }
@@ -366,7 +248,6 @@ fn resolve_overlaps(matches: &mut Vec<PiiMatch>) {
     for m in matches.drain(..) {
         match kept.last() {
             Some(last) if m.start < last.end => {
-                // 겹침: 우선순위 비교
                 if priority(m.entity_type) > priority(last.entity_type)
                     || (priority(m.entity_type) == priority(last.entity_type)
                         && m.score() > last.score())
@@ -378,4 +259,86 @@ fn resolve_overlaps(matches: &mut Vec<PiiMatch>) {
         }
     }
     *matches = kept;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn types(text: &str) -> Vec<&'static str> {
+        Detector::new().detect(text).iter().map(|m| m.entity_type.as_str()).collect()
+    }
+
+    #[test]
+    fn rrn_and_phone() {
+        assert_eq!(types("주민번호 800101-1234567, 010-1234-5678"), vec!["RRN", "PHONE_MOBILE"]);
+    }
+
+    #[test]
+    fn foreigner_number_is_arn_not_rrn() {
+        assert_eq!(types("외국인등록번호 900101-5234567"), vec!["ARN"]);
+    }
+
+    #[test]
+    fn rrn_checksum_flag() {
+        // 800101-1000008: 체크섬이 맞도록 계산한 가짜 번호
+        let m = &Detector::new().detect("800101-1000008")[0];
+        assert_eq!(m.checksum_valid, Some(true));
+        let m = &Detector::new().detect("800101-1000007")[0];
+        assert_eq!(m.checksum_valid, Some(false));
+    }
+
+    #[test]
+    fn brn_requires_checksum() {
+        assert_eq!(types("사업자 220-81-83676"), vec!["BRN"]);
+        assert!(types("사업자 220-81-83670").is_empty());
+    }
+
+    #[test]
+    fn card_requires_luhn() {
+        assert_eq!(types("카드 4532-0151-1283-0366"), vec!["CREDIT_CARD"]);
+        assert!(types("카드 4532-0151-1283-0367").is_empty());
+    }
+
+    #[test]
+    fn bank_account_needs_context() {
+        assert_eq!(types("국민은행 계좌 123-456-789012"), vec!["BANK_ACCOUNT"]);
+        assert!(types("우리 회사 주문번호 123-456-789012").is_empty());
+    }
+
+    #[test]
+    fn bank_account_formats_by_bank() {
+        for acct in ["국민은행 698542-74-534197", "우리은행 1002-123-456789", "카카오뱅크 3333-01-1234567",
+                     "신한은행 110-123-456789", "농협 302-1234-5678-91"] {
+            assert_eq!(types(acct), vec!["BANK_ACCOUNT"], "{acct}");
+        }
+    }
+
+    #[test]
+    fn passport_new_format() {
+        assert_eq!(types("여권번호 M123A4567"), vec!["PASSPORT"]);
+    }
+
+    #[test]
+    fn date_shaped_order_number_is_not_card() {
+        assert!(types("주문번호 20251215-6399065").is_empty());
+    }
+
+    #[test]
+    fn evasion_normalized_offsets_point_to_original() {
+        let text = "번호 ０１０－１２３４－５６７８ 끝";
+        let m = &Detector::new().detect(text)[0];
+        assert_eq!(&text[m.start..m.end], "０１０－１２３４－５６７８");
+        assert_eq!(m.matched_text, "０１０－１２３４－５６７８");
+    }
+
+    #[test]
+    fn email_with_particle() {
+        assert_eq!(types("hong@hospital.kr로 회신"), vec!["EMAIL"]);
+    }
+
+    #[test]
+    fn dates_and_order_numbers_are_not_pii() {
+        assert!(types("2024-03-15 방문, 주문번호 20240315-0012").is_empty());
+    }
 }

@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 /// 한국에서 발견되는 PII 엔티티 종류
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum EntityType {
     /// 주민등록번호 (Resident Registration Number)
     Rrn,
@@ -97,9 +98,27 @@ pub struct PiiMatch {
     pub matched_text: String,
     /// 신뢰도
     pub confidence: Confidence,
+    /// 체크섬 결과. 체크섬이 없는 타입은 None
+    pub checksum_valid: Option<bool>,
 }
 
 impl PiiMatch {
+    pub(crate) fn new(
+        entity_type: EntityType,
+        m: &regex::Match<'_>,
+        confidence: Confidence,
+        checksum_valid: Option<bool>,
+    ) -> Self {
+        Self {
+            entity_type,
+            start: m.start(),
+            end: m.end(),
+            matched_text: m.as_str().to_string(),
+            confidence,
+            checksum_valid,
+        }
+    }
+
     pub fn score(&self) -> f32 {
         self.confidence.score()
     }

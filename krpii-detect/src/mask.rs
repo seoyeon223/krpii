@@ -2,7 +2,7 @@
 //!
 //! Gateway 동작 흐름:
 //! 1) 클라이언트가 보낸 텍스트 → `mask()` → 마스킹된 텍스트 + 매핑
-//! 2) 매핑은 Cloudflare KV에 암호화 저장 (TTL 1h)
+//! 2) 매핑은 요청 처리 동안 메모리에만 보관 (저장하지 않음)
 //! 3) LLM 응답 받음 → 매핑으로 `unmask()` → 클라이언트에 원본 복원본 전달
 
 use crate::detector::Detector;
@@ -39,8 +39,47 @@ pub fn mask(text: &str) -> MaskResult {
     mask_with_detector(text, &Detector::new())
 }
 
+/// 같은 값의 다른 출현까지 가리는 최소 길이 (문자 수). 짧은 값까지 쓸면 평범한 단어가 가려진다.
+pub const PROPAGATE_MIN_CHARS: usize = 6;
+
+/// 탐지된 값이 텍스트의 다른 곳에도 나오면 그 위치도 같은 타입의 매치로 추가한다.
+///
+/// 예: `6@8542574-534197 … 42574-534197`에서 뒤쪽은 계좌 모양이라 탐지되지만, 앞쪽은 숫자가
+/// 앞에 붙어 패턴에 안 맞는다. 뒤쪽만 가리면 앞쪽에 같은 값이 그대로 남는다 (cargo-fuzz가 발견).
+/// 한 번 PII로 판정된 값은 모양과 관계없이 모든 출현을 가린다.
+/// 탐지된 구간이 우선이고, 겹치는 후보는 버린다.
+pub fn propagate_known_values(text: &str, matches: Vec<PiiMatch>) -> Vec<PiiMatch> {
+    let mut kept: Vec<PiiMatch> = matches;
+    let mut candidates: Vec<PiiMatch> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for m in &kept {
+        if m.matched_text.chars().count() < PROPAGATE_MIN_CHARS || !seen.insert(m.matched_text.clone()) {
+            continue;
+        }
+        // 겹치는 출현까지 모두 찾는다 (`match_indices`는 겹치는 출현을 건너뛴다 — 퍼저가 발견)
+        let mut from = 0;
+        while let Some(i) = text[from..].find(m.matched_text.as_str()) {
+            let pos = from + i;
+            let mut c = m.clone();
+            c.start = pos;
+            c.end = pos + m.matched_text.len();
+            candidates.push(c);
+            from = pos + text[pos..].chars().next().map_or(1, char::len_utf8);
+        }
+    }
+    // 앞에서부터, 같은 위치면 긴 값 먼저
+    candidates.sort_by(|a, b| a.start.cmp(&b.start).then(b.end.cmp(&a.end)));
+    for c in candidates {
+        if kept.iter().all(|k| c.end <= k.start || k.end <= c.start) {
+            kept.push(c);
+        }
+    }
+    kept.sort_by_key(|m| m.start);
+    kept
+}
+
 pub fn mask_with_detector(text: &str, detector: &Detector) -> MaskResult {
-    let matches = detector.detect(text);
+    let matches = propagate_known_values(text, detector.detect(text));
 
     // 원본 PII → 토큰 매핑 (중복 제거용)
     let mut value_to_token: HashMap<(EntityType, String), String> = HashMap::new();
@@ -89,16 +128,26 @@ pub fn mask_with_detector(text: &str, detector: &Detector) -> MaskResult {
 /// 마스킹된 텍스트의 토큰을 원본으로 복원.
 ///
 /// LLM 응답에서 토큰이 그대로 살아 돌아왔을 때 (잘 학습된 LLM이면 보존함) 원본 복원.
+///
+/// 한 번의 왼쪽→오른쪽 스캔으로 치환한다. 토큰마다 `replace`를 반복하면, 복원된 값 안에
+/// 토큰 모양 문자열이 있을 때 그것까지 다시 치환된다 (속성 테스트 `unmask_is_single_pass`가 발견).
 pub fn unmask(text: &str, mapping: &HashMap<String, String>) -> String {
-    let mut out = text.to_string();
-    // 긴 토큰부터 치환 (부분 매치 방지 — `${RRN_1}` 이 `${RRN_10}` 안에 있을 수 있음)
-    let mut tokens: Vec<&String> = mapping.keys().collect();
-    tokens.sort_by_key(|t| std::cmp::Reverse(t.len()));
-    for token in tokens {
-        if let Some(original) = mapping.get(token) {
-            out = out.replace(token, original);
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(i) = rest.find("${") {
+        out.push_str(&rest[..i]);
+        let tail = &rest[i..];
+        if let Some(j) = tail.find('}') {
+            if let Some(original) = mapping.get(&tail[..=j]) {
+                out.push_str(original);
+                rest = &tail[j + 1..];
+                continue;
+            }
         }
+        out.push_str("${");
+        rest = &tail[2..];
     }
+    out.push_str(rest);
     out
 }
 
@@ -114,6 +163,27 @@ mod tests {
         assert!(!result.text.contains("hong@example.com"));
         let restored = unmask(&result.text, &result.mapping);
         assert_eq!(restored, text);
+    }
+
+    #[test]
+    fn test_mask_propagates_to_undetected_occurrence() {
+        // cargo-fuzz 발견 입력 (fuzz/seeds/regression-propagate)
+        let text = "국민<-은행 계좌 6@8542574-534197 h42574-534197 hongo z회신";
+        let r = mask(text);
+        assert!(!r.text.contains("42574-534197"), "{}", r.text);
+        assert_eq!(r.text.matches("${BANK_ACCOUNT_001}").count(), 2);
+        assert_eq!(unmask(&r.text, &r.mapping), text);
+    }
+
+    #[test]
+    fn test_mask_propagates_to_overlapping_occurrence() {
+        // cargo-fuzz 발견 입력의 핵심: 같은 값의 두 출현이 한 글자 겹침
+        let text = "농협 8888010500000 농협~88880105000000105000000";
+        let r = mask(text);
+        for v in r.mapping.values() {
+            assert!(!r.text.contains(v.as_str()), "{v} 남음: {}", r.text);
+        }
+        assert_eq!(unmask(&r.text, &r.mapping), text);
     }
 
     #[test]

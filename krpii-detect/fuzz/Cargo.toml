@@ -1,0 +1,31 @@
+[package]
+name = "krpii-detect-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+serde_json = "1"
+krpii-detect = { path = ".." }
+
+# 상위 크레이트와 별도 워크스페이스
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "detect"
+path = "fuzz_targets/detect.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "mask_roundtrip"
+path = "fuzz_targets/mask_roundtrip.rs"
+test = false
+doc = false
+bench = false
