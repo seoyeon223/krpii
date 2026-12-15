@@ -1,7 +1,7 @@
 # ────────────────────────────────────────────────────
 # Stage 1: 의존성 빌드 (CPU-only torch 사용 — 이미지 크기 절약)
 # ────────────────────────────────────────────────────
-FROM python:3.11-slim AS builder
+FROM python:3.15-slim AS builder
 
 WORKDIR /build
 
@@ -26,7 +26,7 @@ RUN python -c "from transformers import AutoTokenizer, AutoModelForTokenClassifi
 # ────────────────────────────────────────────────────
 # Stage 2: 실행 이미지 (최소화)
 # ────────────────────────────────────────────────────
-FROM python:3.11-slim AS runtime
+FROM python:3.15-slim AS runtime
 
 # 런타임 의존성만 — 빌드 도구 제외
 RUN apt-get update && apt-get install -y --no-install-recommends \
