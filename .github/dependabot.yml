@@ -1,0 +1,32 @@
+# 의존성 업데이트 PR. 주 1회, 마이너·패치는 생태계별로 한 PR에 묶는다.
+# 보안 업데이트(취약점 권고가 있는 버전)는 이 일정과 상관없이 바로 PR이 열린다
+# (저장소 Settings → Code security에서 "Dependabot security updates" 활성화 필요).
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directories: ['/krpii-detect', '/krpii-detect/fuzz']
+    schedule: { interval: weekly }
+    groups:
+      rust-minor: { update-types: [minor, patch] }
+
+  - package-ecosystem: npm
+    directory: /krpii-gateway
+    schedule: { interval: weekly }
+    groups:
+      npm-minor: { update-types: [minor, patch] }
+
+  # 액션 SHA 고정을 최신으로 유지 (SHA와 버전 주석을 함께 갱신)
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions: { patterns: ['*'] }
+
+  # NER 서버 베이스 이미지 (python:3.11-slim)
+  - package-ecosystem: docker
+    directory: /krpii-ner
+    schedule: { interval: weekly }
+
+  # NER 서버 Python 의존성은 requirements.lock(uv pip compile, 해시 고정)으로 관리한다.
+  # Dependabot은 이 형식을 갱신하지 못하므로 security.yml의 pip-audit이 매주 감시하고,
+  # 갱신은 requirements.lock 맨 위의 명령으로 한다.

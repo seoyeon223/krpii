@@ -6,39 +6,17 @@ on:
   pull_request:
     branches: [main]
 
+# 워크플로 토큰은 읽기 전용 (필요한 job만 따로 올린다)
+permissions:
+  contents: read
+
+# 이전 버전은 모든 job에 continue-on-error: true 가 있어서
+# krpii-detect가 모든 호출에서 panic 하는 상태에서도 초록불이었다. 실패는 실패로 보고한다.
+#
+# 공급망: 서드파티 액션은 태그가 아니라 커밋 SHA로 고정한다 (태그는 옮겨질 수 있다).
+# Dependabot(github-actions)이 SHA와 주석의 버전을 함께 갱신한다.
+
 jobs:
-  # ─── Gateway 테스트 (Cloudflare Workers) ───
-  gateway:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: krpii-gateway
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'npm'
-          cache-dependency-path: krpii-gateway/package-lock.json
-      - run: npm ci
-      - run: npm test
-        continue-on-error: true  # 테스트 없는 경우 fail 안 함
-
-  # ─── NER 서버 테스트 (Python) ───
-  ner:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: krpii-ner
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - run: pip install pytest
-      - run: pytest tests/ -v
-        continue-on-error: true
-
   # ─── Rust 라이브러리 (krpii-detect) ───
   detect:
     runs-on: ubuntu-latest
@@ -46,9 +24,111 @@ jobs:
       run:
         working-directory: krpii-detect
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - run: cargo test
-        continue-on-error: true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - run: cargo test --locked
 
-  
+  # ─── 퍼징 (cargo-fuzz, 타깃당 60초). 발견 입력은 fuzz/seeds/ 에 보존돼 매번 먼저 실행된다 ───
+  fuzz:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: krpii-detect/fuzz
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: nightly
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-fuzz
+      - name: Fuzz
+        run: |
+          for t in detect mask_roundtrip; do
+            mkdir -p corpus/$t && cp seeds/* corpus/$t/
+            cargo fuzz run $t corpus/$t -- -max_total_time=60 -max_len=512
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: fuzz-crashes
+          path: krpii-detect/fuzz/artifacts
+
+  # ─── Gateway: Rust → WASM 빌드 후 테스트 + 벤치마크 재현성 ───
+  gateway:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: krpii-gateway
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown
+      # curl | sh 대신 체크섬을 검증하는 설치 액션
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: wasm-pack
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: krpii-gateway/package-lock.json
+      - run: npm ci
+      - run: npm run build:wasm
+      - run: npm run typecheck
+      - run: npm test
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - name: Benchmark is reproducible (dataset + Stage 1 predictions)
+        working-directory: .
+        run: |
+          python benchmark/generate_dataset.py
+          node benchmark/run_stage1.mjs
+          git diff --exit-code benchmark/data/dataset.jsonl benchmark/results/preds_stage1.jsonl
+
+  # ─── NER 서버 (모델 없이 도는 순수 로직 테스트) ───
+  ner:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: krpii-ner
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - run: pip install pytest
+      - run: pytest tests/ -v
+
+  # ─── NER 이미지: lock 해시로 설치되는지, 실제로 기동해서 추론하는지 ───
+  # (이전 Dockerfile은 패키지 경로 문제로 컨테이너가 시작되지 않았는데 아무 검사도 잡지 못했다)
+  ner-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t krpii-ner:ci krpii-ner
+      - name: Smoke test (health, auth, inference)
+        run: |
+          docker run -d --name ner -p 8080:8080 -e NER_API_KEY=ci-key krpii-ner:ci
+          for _ in $(seq 1 40); do curl -sf localhost:8080/health && break; sleep 3; done
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8080/detect)" = 401
+          curl -sf -H 'X-API-Key: ci-key' -H 'Content-Type: application/json' \
+            -d '{"text":"담당 의사 김민수 선생님께 전달"}' localhost:8080/detect | tee /tmp/out.json
+          grep -q '"matched_text":"김민수"' /tmp/out.json
+      - if: failure()
+        run: docker logs ner

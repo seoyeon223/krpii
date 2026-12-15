@@ -1,0 +1,8 @@
+# gitleaks 설정 — 기본 규칙 + 의도적으로 공개한 값만 예외.
+# 예외를 늘릴 때는 "왜 비밀이 아닌지"를 주석으로 남긴다.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "공개 데모 키: /demo/detect 전용(Stage 1 탐지만, 업스트림 호출·키 없음). README·SETUP에 일부러 적어 둔 값 (krpii-gateway/src/handlers/echo.ts)"
+regexes = ['''krpii-demo-2026''']

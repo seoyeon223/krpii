@@ -1,0 +1,91 @@
+name: Security
+
+# 푸시·PR 때 + 매주 월요일. 코드가 안 바뀌어도 새로 공개된 취약점은 잡히게 한다.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '17 0 * * 1'   # 월 09:17 KST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # ─── Rust: RustSec 권고 DB 대조 ───
+  cargo-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: cargo-audit
+      - name: cargo audit (krpii-detect, fuzz)
+        run: |
+          (cd krpii-detect && cargo audit --deny warnings)
+          (cd krpii-detect/fuzz && cargo audit --deny warnings)
+
+  # ─── npm: 알려진 취약점 + 레지스트리 서명 검증 ───
+  npm-audit:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: krpii-gateway
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      # 개발 의존성(wrangler, vitest)도 CI와 배포에서 실행되므로 함께 본다
+      - run: npm audit --audit-level=moderate
+      # 받은 패키지가 레지스트리가 서명한 것과 같은지 (변조·미러 오염 탐지)
+      - run: npm audit signatures
+
+  # ─── Python(NER 서버): 해시 고정 lock 파일 대조 ───
+  pip-audit:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: krpii-ner
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - run: pip install pip-audit
+      # torch는 CPU 전용 빌드(2.x+cpu)라 PyPI에 없어서 그대로는 건너뛴다.
+      # 버전만 남겨 PyPI 기준으로 검사한다 (같은 소스 버전이므로 권고도 같다).
+      - name: pip-audit (requirements.lock)
+        run: |
+          grep -E '^[a-z0-9]' requirements.lock | sed 's/ .*//; s/+cpu//' > /tmp/pins.txt
+          pip-audit -r /tmp/pins.txt --no-deps --disable-pip --strict
+
+  # ─── 저장소에 커밋된 비밀값 (API 키, 마스터 키) ───
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # ─── 워크플로 자체 (스크립트 인젝션, 과한 토큰 권한, 고정 안 된 액션, 자격증명 유지) ───
+  zizmor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: pipx run zizmor==1.33.1 --offline --min-severity=low .github/workflows
