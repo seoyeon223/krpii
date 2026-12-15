@@ -1,20 +1,19 @@
 /**
- * PII 탐지 파이프라인 — Stage 1 (Rust/WASM 정규식) + Stage 2 (NER) + Stage 3 (LLM 폴백)
+ * PII 탐지 파이프라인 — Stage 1 (Rust/WASM 정규식+체크섬) + Stage 2 (한국어 NER, 선택)
  *
  * 모드별 동작:
- *   fast      : Stage 1만 (~5ms)
- *   balanced  : Stage 1 + Stage 2 (~100ms)
- *   thorough  : Stage 1 + Stage 2 + Stage 3 (~600ms)
+ *   fast      : Stage 1만. 탐지 과정에서 텍스트가 게이트웨이(Worker) 밖으로 나가지 않는다.
+ *   balanced  : Stage 1 + Stage 2. NER 서버로 텍스트가 전송된다. 단, Stage 1이 찾은 PII는
+ *               같은 길이의 '#'로 지운 뒤 보낸다 (SECURITY.md "NER 서버 위치" 참고).
+ *   thorough  : balanced와 동일하게 동작한다.
+ *
+ * Stage 3(LLM 폴백)을 두지 않은 이유:
+ *   PII를 찾으려고 원문을 외부 LLM에 보내면, 막으려던 유출을 탐지 단계에서 일으키게 된다.
+ *   같은 신뢰 경계 안의 로컬 모델이 아니라면 넣지 않는다. (SECURITY.md "Stage 3" 참고)
  */
 
 import type { Env, PiiMatch } from '../types';
-
-// WASM 모듈은 빌드 시 번들. 임포트 경로는 wasm-pack 출력에 맞춤
-// import { detect_text, mask_text } from '../../wasm/krpii_detect';
-
-// MVP에서는 Stage 1을 TypeScript로 폴백 구현(WASM 통합 전).
-// Rust 라이브러리가 빌드되면 import 한 줄로 교체.
-import { detectStage1Fallback } from './stage1_fallback';
+import { detectStage1 } from './stage1';
 
 export type DetectionMode = 'fast' | 'balanced' | 'thorough';
 
@@ -23,38 +22,42 @@ export async function detectPii(
   mode: DetectionMode,
   env: Env,
 ): Promise<PiiMatch[]> {
-  // Stage 1: 정규식 + 체크섬 (필수)
-  const stage1 = detectStage1Fallback(text);
+  // Stage 1: 정규식 + 체크섬 (필수, 실패하면 예외 → 요청 실패)
+  const stage1 = detectStage1(text);
 
   if (mode === 'fast') {
     return stage1;
   }
 
   // Stage 2: 한국어 NER (이름, 주소, 기관)
-  const stage2 = await detectStage2NER(text, env).catch((err) => {
-    // NER 서비스 장애 시 stage1만 사용 — 절대 fail-open 하지 않음
-    console.error('NER service failed, degrading to Stage 1:', err);
+  // ⚠️ NER 서버 장애 시 Stage 1 결과만으로 진행한다 (부분 fail-open).
+  //    이 경우 인명·주소는 마스킹되지 않고 LLM으로 넘어간다. SECURITY.md에 명시.
+  // 데이터 최소화: Stage 1이 이미 찾은 번호류는 NER 서버로 보내지 않는다.
+  // 같은 길이로 치환하므로 NER이 돌려준 오프셋은 원문에 그대로 쓸 수 있다.
+  const stage2 = await detectStage2NER(redactSpans(text, stage1), env).catch((err) => {
+    console.error('NER service failed, degrading to Stage 1:', String(err));
     return [] as PiiMatch[];
   });
 
-  if (mode === 'balanced') {
-    return mergeMatches([...stage1, ...stage2]);
+  return mergeMatches([...stage1, ...stage2]);
+}
+
+/** 매치 영역을 같은 길이의 '#'로 덮는다 (UTF-16 길이 보존). */
+export function redactSpans(text: string, matches: PiiMatch[]): string {
+  if (matches.length === 0) return text;
+  const chars = text.split('');
+  for (const m of matches) {
+    for (let i = m.start; i < m.end && i < chars.length; i++) chars[i] = '#';
   }
-
-  // Stage 3: LLM 폴백 (컨텍스트 의존 PII)
-  const stage3 = await detectStage3LLM(text, env).catch((err) => {
-    console.error('LLM fallback failed:', err);
-    return [] as PiiMatch[];
-  });
-
-  return mergeMatches([...stage1, ...stage2, ...stage3]);
+  return chars.join('');
 }
 
 /**
- * Stage 2: 외부 NER 서비스 호출 (Fly.io에 배포된 Python+spaCy/KoELECTRA).
- * 5초 타임아웃, 캐시 가능.
+ * Stage 2: 외부 NER 서비스 호출 (krpii-ner, FastAPI + KoELECTRA).
+ * 5초 타임아웃.
  */
 async function detectStage2NER(text: string, env: Env): Promise<PiiMatch[]> {
+  if (!env.NER_SERVICE_URL) throw new Error('NER_SERVICE_URL not configured');
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5000);
 
@@ -69,33 +72,97 @@ async function detectStage2NER(text: string, env: Env): Promise<PiiMatch[]> {
       signal: controller.signal,
     });
     if (!res.ok) throw new Error(`NER ${res.status}`);
-    const data = await res.json<{ matches: PiiMatch[] }>();
-    return data.matches.map((m) => ({ ...m, source: 'ner' as const }));
+    const data = (await res.json()) as { matches: PiiMatch[] };
+    return alignNerMatches(text, data.matches);
   } finally {
     clearTimeout(timeout);
   }
 }
 
 /**
- * Stage 3: LLM 폴백 (GPT-5.4-nano 등 저가 모델로 컨텍스트 PII 추출).
- * thorough 모드에서만 호출.
+ * NER 서버(Python)의 오프셋은 코드 포인트 단위, JS 문자열은 UTF-16 단위다.
+ * 이모지처럼 BMP 밖 문자가 앞에 있으면 그대로 쓸 때 위치가 밀려서 이름 일부가 가려지지 않고 나간다.
+ * 코드 포인트 → UTF-16으로 바꾸고, 바꾼 위치의 글자가 matched_text와 다르면 버린다.
  */
-async function detectStage3LLM(_text: string, _env: Env): Promise<PiiMatch[]> {
-  // MVP에서는 stub. 출시 후 점진 구현.
-  // - OpenAI Responses API 호출
-  // - JSON 응답 강제 (structured output)
-  // - 위치 정보까지 LLM이 정확히 반환하기 어려움 → 텍스트만 받고 substring 매치
-  return [];
+export function alignNerMatches(text: string, matches: PiiMatch[]): PiiMatch[] {
+  const cpToU16: number[] = [];
+  let u = 0;
+  for (const ch of text) {
+    cpToU16.push(u);
+    u += ch.length;
+  }
+  cpToU16.push(u);
+  const out: PiiMatch[] = [];
+  for (const m of matches) {
+    const start = cpToU16[m.start];
+    const end = cpToU16[m.end];
+    if (start === undefined || end === undefined || start >= end) continue;
+    if (text.slice(start, end) !== m.matched_text) continue;
+    out.push({ ...m, start, end, source: 'ner' });
+  }
+  return out;
+}
+
+/** NER 한 번 호출에 담을 최대 길이 (NER 서버 제한 100,000자 아래로 여유). */
+const NER_BATCH_CHARS = 90_000;
+const NER_JOIN = '\n\n';
+
+/**
+ * 요청 본문의 여러 텍스트를 한꺼번에 탐지한다.
+ *   - Stage 1은 텍스트마다 (Worker 안에서, 빠름)
+ *   - Stage 2(NER)는 `deep`인 텍스트만, 빈 줄로 이어 붙여 **요청당 한 번** 호출한다.
+ *     도구 인자 JSON의 값 하나하나마다 NER을 부르면 요청 하나가 수백 번의 네트워크 호출이 된다.
+ * 결과는 각 텍스트 기준 오프셋. 이어 붙인 경계를 넘는 NER 매치는 버린다.
+ */
+export async function detectMany(
+  items: Array<{ text: string; deep: boolean }>,
+  mode: DetectionMode,
+  env: Env,
+): Promise<PiiMatch[][]> {
+  const stage1 = items.map((it) => detectStage1(it.text));
+  if (mode === 'fast') return stage1;
+
+  // 이어 붙일 묶음 만들기 (Stage 1이 찾은 영역은 '#'로 지운 텍스트)
+  type Part = { idx: number; offset: number };
+  const batches: Array<{ text: string; parts: Part[] }> = [];
+  let cur = { text: '', parts: [] as Part[] };
+  items.forEach((it, idx) => {
+    if (!it.deep || it.text.trim().length < 2) return;
+    const red = redactSpans(it.text, stage1[idx]);
+    if (cur.text.length > 0 && cur.text.length + NER_JOIN.length + red.length > NER_BATCH_CHARS) {
+      batches.push(cur);
+      cur = { text: '', parts: [] };
+    }
+    if (cur.text.length > 0) cur.text += NER_JOIN;
+    cur.parts.push({ idx, offset: cur.text.length });
+    cur.text += red; // 한 텍스트가 한도를 넘으면 NER 서버가 거절 → 아래 catch에서 Stage 1만 사용
+  });
+  if (cur.parts.length > 0) batches.push(cur);
+
+  const stage2: PiiMatch[][] = items.map(() => []);
+  await Promise.all(
+    batches.map(async (b) => {
+      const found = await detectStage2NER(b.text, env).catch((err) => {
+        console.error('NER service failed, degrading to Stage 1:', String(err));
+        return [] as PiiMatch[];
+      });
+      for (const m of found) {
+        const part = b.parts.find((p) => p.offset <= m.start && m.end <= p.offset + items[p.idx].text.length);
+        if (!part) continue; // 경계를 넘는 매치
+        stage2[part.idx].push({ ...m, start: m.start - part.offset, end: m.end - part.offset });
+      }
+    }),
+  );
+  return items.map((_, i) => mergeMatches([...stage1[i], ...stage2[i]]));
 }
 
 /**
  * 중복 영역 해소 + 우선순위 기반 병합.
- * Stage 우선순위: regex > ner > llm (체크섬이 있는 stage1이 가장 신뢰).
+ * 겹치면 신뢰도가 높은 쪽, 같으면 regex > ner (체크섬이 있는 stage1이 더 신뢰).
  */
-function mergeMatches(matches: PiiMatch[]): PiiMatch[] {
+export function mergeMatches(matches: PiiMatch[]): PiiMatch[] {
   if (matches.length < 2) return matches;
 
-  // 시작 위치 + 신뢰도 내림차순 정렬
   const sorted = [...matches].sort((a, b) => {
     if (a.start !== b.start) return a.start - b.start;
     if (a.confidence !== b.confidence) return b.confidence - a.confidence;
@@ -106,7 +173,6 @@ function mergeMatches(matches: PiiMatch[]): PiiMatch[] {
   for (const m of sorted) {
     const last = kept[kept.length - 1];
     if (last && m.start < last.end) {
-      // 겹침 — 신뢰도 높은 게 이미 들어가있으면 스킵
       if (m.confidence > last.confidence) {
         kept[kept.length - 1] = m;
       }
@@ -117,6 +183,6 @@ function mergeMatches(matches: PiiMatch[]): PiiMatch[] {
   return kept;
 }
 
-function sourcePriority(s: 'regex' | 'ner' | 'llm'): number {
-  return s === 'regex' ? 0 : s === 'ner' ? 1 : 2;
+function sourcePriority(s: PiiMatch['source']): number {
+  return s === 'regex' ? 0 : 1;
 }

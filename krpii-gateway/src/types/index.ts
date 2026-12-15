@@ -3,17 +3,16 @@
  */
 
 export interface Env {
-  // KV
-  KEYS_KV: KVNamespace;         // 가상키→실제키 매핑, 토큰→원본 매핑
-  MAPPINGS_KV: KVNamespace;     // 토큰↔PII 매핑 (TTL 1h)
+  // KV — 가상키 메타데이터 + 봉투 암호화된 실제 LLM 키.
+  // PII 토큰 매핑은 저장하지 않는다 (요청 메모리에만 존재, lib/masking.ts 참고)
+  KEYS_KV: KVNamespace;
   // D1
   AUDIT_DB: D1Database;
   // Rate limit
   RATE_LIMITER: RateLimit;
   // vars
   KRPII_VERSION: string;
-  NER_SERVICE_URL: string;
-  DEFAULT_DETECTION_MODE: 'fast' | 'balanced' | 'thorough';
+  NER_SERVICE_URL?: string;
   // secrets
   KRPII_MASTER_KEY: string;
   NER_API_KEY: string;
@@ -30,7 +29,10 @@ export interface PiiMatch {
   end: number;
   matched_text: string;
   confidence: number;
-  source: 'regex' | 'ner' | 'llm';
+  /** 체크섬이 있는 타입(RRN/ARN/BRN/카드 등)만 값이 있음 */
+  checksum_valid?: boolean;
+  /** propagated: 탐지된 값과 같은 문자열이 다른 곳에 나와서 함께 가린 위치 */
+  source: 'regex' | 'ner' | 'propagated';
 }
 
 /** 마스킹 결과 */
@@ -79,7 +81,10 @@ export interface PiiSummaryEntry {
 
 /** Hono 컨텍스트에 실어나르는 요청별 상태 */
 export interface RequestContext {
+  /** 게이트웨이가 생성한 요청 ID. 클라이언트 헤더 값은 쓰지 않는다. */
   request_id: string;
   virtual_key: VirtualKey;
   start_ms: number;
+  /** 요청을 처리한 Cloudflare 데이터센터 (request.cf.colo, 예: ICN) */
+  colo: string;
 }

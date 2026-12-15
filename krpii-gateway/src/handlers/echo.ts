@@ -27,7 +27,7 @@
 
 import { Hono } from 'hono';
 import type { Env } from '../types';
-import { detectStage1Fallback } from '../lib/stage1_fallback';
+import { detectStage1 } from '../lib/stage1';
 import { mask } from '../lib/masking';
 
 export const echoRouter = new Hono<{ Bindings: Env }>();
@@ -78,7 +78,7 @@ echoRouter.post('/detect', async (c) => {
 
   // ─── Stage 1: 정규식 + 체크섬 탐지 ───
   const t0 = Date.now();
-  const matches = detectStage1Fallback(text);
+  const matches = detectStage1(text);
   const stage1_ms = Date.now() - t0;
 
   // ─── 마스킹 ───
@@ -91,9 +91,9 @@ echoRouter.post('/detect', async (c) => {
       summary[m.entity_type] = { count: 0 };
     }
     summary[m.entity_type].count++;
-    // 체크섬 있는 타입만 신뢰도로 추론
-    if (['RRN', 'BRN', 'CREDIT_CARD', 'ARN'].includes(m.entity_type)) {
-      summary[m.entity_type].checksum_valid = m.confidence >= 0.9;
+    // 체크섬 있는 타입만 (Rust 탐지기가 직접 판정한 값)
+    if (m.checksum_valid !== undefined) {
+      summary[m.entity_type].checksum_valid = m.checksum_valid;
     }
   }
 

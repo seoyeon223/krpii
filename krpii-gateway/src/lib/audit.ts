@@ -48,7 +48,8 @@ export async function logAuditEvent(
     status: params.status,
     blocked_reason: params.blocked_reason ?? null,
     latency_ms: Date.now() - ctx.start_ms,
-    region: 'icn',
+    // 하드코딩하지 않고 실제 처리한 데이터센터를 기록 (데이터 체류 검증용)
+    region: ctx.colo,
   };
 
   await env.AUDIT_DB.prepare(

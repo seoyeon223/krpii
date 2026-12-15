@@ -19,7 +19,9 @@ export const authMiddleware = createMiddleware<{
   Variables: { ctx: RequestContext; realKey: string };
 }>(async (c, next) => {
   const startMs = Date.now();
-  const requestId = c.req.header('x-request-id') ?? crypto.randomUUID();
+  // 요청 ID는 항상 서버에서 생성. 클라이언트가 고를 수 있는 값을 내부 식별자로 쓰지 않는다.
+  const requestId = crypto.randomUUID();
+  const colo = (c.req.raw as { cf?: { colo?: string } }).cf?.colo ?? 'unknown';
 
   // 1) 가상키 추출 — OpenAI는 Authorization: Bearer, Anthropic은 x-api-key
   const authHeader = c.req.header('authorization');
@@ -73,7 +75,7 @@ export const authMiddleware = createMiddleware<{
     );
   }
 
-  c.set('ctx', { request_id: requestId, virtual_key: vKeyMeta, start_ms: startMs });
+  c.set('ctx', { request_id: requestId, virtual_key: vKeyMeta, start_ms: startMs, colo });
   c.set('realKey', realKey);
   c.header('x-request-id', requestId);
 

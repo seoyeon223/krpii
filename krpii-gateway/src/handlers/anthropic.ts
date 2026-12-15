@@ -10,8 +10,8 @@
 
 import { Hono } from 'hono';
 import type { Env, PiiMatch, RequestContext } from '../types';
-import { detectPii } from '../lib/detection';
-import { mask, storeMappingEncrypted, loadMappingDecrypted, unmask } from '../lib/masking';
+import { maskRequestBody, unmaskResponseBody } from '../lib/body';
+import { MaskingSession } from '../lib/masking';
 import { logAuditEvent } from '../lib/audit';
 import { authMiddleware } from '../middleware/auth';
 
@@ -49,68 +49,21 @@ anthropicRouter.post('/messages', async (c) => {
   const model = typeof body.model === 'string' ? body.model : null;
 
   // ─── 1) 요청 PII 마스킹 ───
-  const allMatches: PiiMatch[] = [];
-
-  // system 필드 (string 또는 array of content blocks)
-  if (typeof body.system === 'string') {
-    const matches = await detectPii(body.system, ctx.virtual_key.detection_mode, c.env);
-    if (matches.length > 0) {
-      const blocked = await maybeBlock(c, ctx, model, matches, 'anthropic');
-      if (blocked) return blocked;
-      const r = mask(body.system, matches);
-      body.system = r.text;
-      allMatches.push(...matches);
-      await storeMappingEncrypted(c.env, ctx.request_id, r.mapping);
-    }
-  } else if (Array.isArray(body.system)) {
-    for (const block of body.system) {
-      if (block?.type === 'text' && typeof block.text === 'string') {
-        const matches = await detectPii(block.text, ctx.virtual_key.detection_mode, c.env);
-        if (matches.length > 0) {
-          const blocked = await maybeBlock(c, ctx, model, matches, 'anthropic');
-          if (blocked) return blocked;
-          const r = mask(block.text, matches);
-          block.text = r.text;
-          allMatches.push(...matches);
-          await storeMappingEncrypted(c.env, ctx.request_id, r.mapping);
-        }
-      }
-    }
-  }
-
-  // messages 배열
-  if (Array.isArray(body.messages)) {
-    for (const msg of body.messages) {
-      if (typeof msg?.content === 'string') {
-        const matches = await detectPii(msg.content, ctx.virtual_key.detection_mode, c.env);
-        if (matches.length > 0) {
-          const blocked = await maybeBlock(c, ctx, model, matches, 'anthropic');
-          if (blocked) return blocked;
-          const r = mask(msg.content, matches);
-          msg.content = r.text;
-          allMatches.push(...matches);
-          await storeMappingEncrypted(c.env, ctx.request_id, r.mapping);
-        }
-      } else if (Array.isArray(msg?.content)) {
-        for (const block of msg.content) {
-          if (block?.type === 'text' && typeof block.text === 'string') {
-            const matches = await detectPii(
-              block.text,
-              ctx.virtual_key.detection_mode,
-              c.env,
-            );
-            if (matches.length > 0) {
-              const blocked = await maybeBlock(c, ctx, model, matches, 'anthropic');
-              if (blocked) return blocked;
-              const r = mask(block.text, matches);
-              block.text = r.text;
-              allMatches.push(...matches);
-              await storeMappingEncrypted(c.env, ctx.request_id, r.mapping);
-            }
-          }
-        }
-      }
-    }
+  // 본문 전체(system, 텍스트, tool_result, 이전 턴 tool_use.input, document, 그 밖의 필드)를 검사한다.
+  // 모든 텍스트가 세션 하나를 공유. 매핑은 메모리에만 존재.
+  const session = new MaskingSession();
+  const { matches: allMatches, unscanned } = await maskRequestBody(
+    body,
+    session,
+    ctx.virtual_key.detection_mode,
+    c.env,
+  );
+  const scanHeaders: Record<string, string> = unscanned.length
+    ? { 'X-KrPII-Unscanned': unscanned.join(',') }
+    : {};
+  if (allMatches.length > 0) {
+    const blocked = await maybeBlock(c, ctx, model, allMatches, 'anthropic');
+    if (blocked) return blocked;
   }
 
   // ─── 2) PII 있고 스트림이면 다운그레이드 ───
@@ -147,17 +100,9 @@ anthropicRouter.post('/messages', async (c) => {
   }
 
   if (!isStream || downgradeStream) {
-    const json = await upstreamRes.json<any>();
-    if (hadPii && Array.isArray(json.content)) {
-      const mapping = await loadMappingDecrypted(c.env, ctx.request_id);
-      if (mapping) {
-        for (const block of json.content) {
-          if (block?.type === 'text' && typeof block.text === 'string') {
-            block.text = unmask(block.text, mapping);
-          }
-        }
-      }
-    }
+    let json: any = await upstreamRes.json();
+    // 응답 전체(텍스트, tool_use.input)에서 이 요청의 세션이 발급한 토큰만 복원된다
+    if (hadPii) json = unmaskResponseBody(json, session);
 
     if (downgradeStream) {
       const sse = formatAnthropicSse(json);
@@ -176,6 +121,7 @@ anthropicRouter.post('/messages', async (c) => {
           'Cache-Control': 'no-cache',
           Connection: 'keep-alive',
           'X-KrPII-Downgraded': 'pii-detected',
+          ...scanHeaders,
         },
       });
     }
@@ -188,7 +134,7 @@ anthropicRouter.post('/messages', async (c) => {
       tokens_out: json.usage?.output_tokens,
       status: 200,
     });
-    return c.json(json);
+    return c.json(json, 200, scanHeaders);
   }
 
   // 스트리밍 패스스루 (PII 없는 경우)
@@ -198,6 +144,7 @@ anthropicRouter.post('/messages', async (c) => {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
       Connection: 'keep-alive',
+      ...scanHeaders,
     },
   });
 });

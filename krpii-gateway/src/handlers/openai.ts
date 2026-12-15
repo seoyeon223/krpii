@@ -3,7 +3,7 @@
  *
  * 흐름:
  *   1) 요청 본문 파싱 (messages 배열)
- *   2) 각 메시지 content에서 PII 탐지 → 마스킹
+ *   2) 본문 전체에서 PII 탐지 → 마스킹 (lib/body.ts, 요청 전체가 MaskingSession 하나를 공유)
  *   3) block_on_pii=true 면 차단, 아니면 마스킹된 본문으로 OpenAI 호출
  *   4) 응답:
  *      - 비스트리밍: JSON 받아서 unmask → 클라에 반환
@@ -12,9 +12,9 @@
  */
 
 import { Hono } from 'hono';
-import type { Env, PiiMatch, RequestContext } from '../types';
-import { detectPii } from '../lib/detection';
-import { mask, storeMappingEncrypted, unmask } from '../lib/masking';
+import type { Env, RequestContext } from '../types';
+import { maskRequestBody, unmaskResponseBody } from '../lib/body';
+import { MaskingSession } from '../lib/masking';
 import { logAuditEvent } from '../lib/audit';
 import { authMiddleware } from '../middleware/auth';
 
@@ -55,76 +55,37 @@ openaiRouter.post('/chat/completions', async (c) => {
   const model = typeof body.model === 'string' ? body.model : null;
 
   // ─── 1) 요청 PII 마스킹 ───
-  const allMatches: PiiMatch[] = [];
-  if (Array.isArray(body.messages)) {
-    for (const msg of body.messages) {
-      const content = msg?.content;
-      // 단순 문자열 content
-      if (typeof content === 'string' && content.length > 0) {
-        const matches = await detectPii(
-          content,
-          ctx.virtual_key.detection_mode,
-          c.env,
-        );
-        if (matches.length > 0) {
-          if (ctx.virtual_key.block_on_pii) {
-            await logAuditEvent(c.env, ctx, {
-              upstream: 'openai',
-              model,
-              matches,
-              status: 403,
-              blocked_reason: 'pii_detected_and_block_enabled',
-            });
-            return c.json(
-              {
-                error: {
-                  message: 'Request blocked: PII detected',
-                  type: 'krpii_blocked',
-                  pii_types: [...new Set(matches.map((m) => m.entity_type))],
-                },
-              },
-              403,
-            );
-          }
-          const result = mask(content, matches);
-          msg.content = result.text;
-          allMatches.push(...matches);
-          // 매핑 저장 (응답에서 unmask용)
-          await storeMappingEncrypted(c.env, ctx.request_id, result.mapping);
-        }
-      }
-      // multimodal content 배열 (text parts만 처리)
-      else if (Array.isArray(content)) {
-        for (const part of content) {
-          if (part?.type === 'text' && typeof part.text === 'string') {
-            const matches = await detectPii(
-              part.text,
-              ctx.virtual_key.detection_mode,
-              c.env,
-            );
-            if (matches.length > 0) {
-              if (ctx.virtual_key.block_on_pii) {
-                await logAuditEvent(c.env, ctx, {
-                  upstream: 'openai',
-                  model,
-                  matches,
-                  status: 403,
-                  blocked_reason: 'pii_detected_and_block_enabled',
-                });
-                return c.json(
-                  { error: { message: 'Request blocked: PII detected', type: 'krpii_blocked' } },
-                  403,
-                );
-              }
-              const result = mask(part.text, matches);
-              part.text = result.text;
-              allMatches.push(...matches);
-              await storeMappingEncrypted(c.env, ctx.request_id, result.mapping);
-            }
-          }
-        }
-      }
-    }
+  // 본문 전체(메시지 텍스트, role:tool 결과, 이전 턴 tool_calls 인자, 그 밖의 필드)를 검사한다.
+  // 모든 텍스트가 세션 하나를 공유 → 요청 안에서 토큰이 겹치지 않음. 매핑은 메모리에만 존재.
+  const session = new MaskingSession();
+  const { matches: allMatches, unscanned } = await maskRequestBody(
+    body,
+    session,
+    ctx.virtual_key.detection_mode,
+    c.env,
+  );
+  const scanHeaders: Record<string, string> = unscanned.length
+    ? { 'X-KrPII-Unscanned': unscanned.join(',') }
+    : {};
+
+  if (allMatches.length > 0 && ctx.virtual_key.block_on_pii) {
+    await logAuditEvent(c.env, ctx, {
+      upstream: 'openai',
+      model,
+      matches: allMatches,
+      status: 403,
+      blocked_reason: 'pii_detected_and_block_enabled',
+    });
+    return c.json(
+      {
+        error: {
+          message: 'Request blocked: PII detected',
+          type: 'krpii_blocked',
+          pii_types: [...new Set(allMatches.map((m) => m.entity_type))],
+        },
+      },
+      403,
+    );
   }
 
   // ─── 2) PII가 있고 스트리밍이면 비스트리밍으로 강등 ───
@@ -169,18 +130,9 @@ openaiRouter.post('/chat/completions', async (c) => {
 
   // ─── 4-a) 비스트리밍 응답 ───
   if (!isStream || downgradeStream) {
-    const json = await upstreamRes.json<any>();
-    // unmask 응답 텍스트
-    if (hadPii && Array.isArray(json.choices)) {
-      const mapping = await getMappingForUnmask(c.env, ctx.request_id);
-      if (mapping) {
-        for (const choice of json.choices) {
-          if (choice?.message?.content && typeof choice.message.content === 'string') {
-            choice.message.content = unmask(choice.message.content, mapping);
-          }
-        }
-      }
-    }
+    let json: any = await upstreamRes.json();
+    // 응답 전체(텍스트, tool_calls 인자)에서 이 요청의 세션이 발급한 토큰만 복원된다
+    if (hadPii) json = unmaskResponseBody(json, session);
 
     // 다운그레이드한 경우 클라이언트가 stream을 기대하므로 SSE로 단일 이벤트 전송
     if (downgradeStream) {
@@ -200,6 +152,7 @@ openaiRouter.post('/chat/completions', async (c) => {
           'Cache-Control': 'no-cache',
           Connection: 'keep-alive',
           'X-KrPII-Downgraded': 'pii-detected',
+          ...scanHeaders,
         },
       });
     }
@@ -212,7 +165,7 @@ openaiRouter.post('/chat/completions', async (c) => {
       tokens_out: json.usage?.completion_tokens,
       status: 200,
     });
-    return c.json(json);
+    return c.json(json, 200, scanHeaders);
   }
 
   // ─── 4-b) 스트리밍 응답 (PII 없는 경우만 도달) ───
@@ -223,6 +176,7 @@ openaiRouter.post('/chat/completions', async (c) => {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
       Connection: 'keep-alive',
+      ...scanHeaders,
     },
   });
   // 감사 로그는 별도 백그라운드로 추적해야 함 (스트림은 토큰 카운트 알 수 없음)
@@ -243,16 +197,18 @@ function formatOpenAiSse(json: any): string {
     model: json.model,
     choices: json.choices.map((c: any) => ({
       index: c.index,
-      delta: { role: 'assistant', content: c.message?.content ?? '' },
+      delta: {
+        role: 'assistant',
+        content: c.message?.content ?? '',
+        // 도구 호출도 스트림 형식(index 포함)으로 넘긴다. 빠뜨리면 강등된 응답에서 도구 호출이 사라진다.
+        ...(Array.isArray(c.message?.tool_calls)
+          ? { tool_calls: c.message.tool_calls.map((tc: any, i: number) => ({ index: i, ...tc })) }
+          : {}),
+      },
       finish_reason: c.finish_reason,
     })),
   };
   return `data: ${JSON.stringify(chunk)}\n\ndata: [DONE]\n\n`;
-}
-
-async function getMappingForUnmask(env: Env, requestId: string) {
-  const { loadMappingDecrypted } = await import('../lib/masking');
-  return loadMappingDecrypted(env, requestId);
 }
 
 /**

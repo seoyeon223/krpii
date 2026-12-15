@@ -21,8 +21,8 @@ CREATE TABLE IF NOT EXISTS audit_events (
   status          INTEGER NOT NULL,           -- HTTP status
   blocked_reason  TEXT,                       -- NULL if not blocked
   latency_ms      INTEGER,
-  -- 데이터 체류 보증용
-  region          TEXT DEFAULT 'icn'
+  -- 요청을 처리한 Cloudflare 데이터센터 (request.cf.colo). 데이터 위치 확인용
+  region          TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_audit_user_ts ON audit_events(user_id, ts DESC);

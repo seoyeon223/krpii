@@ -1,0 +1,70 @@
+#!/usr/bin/env node
+/**
+ * 가상키 발급 — 실제 LLM 키를 봉투 암호화해서 KEYS_KV에 넣을 JSON을 만든다.
+ *
+ *   KRPII_MASTER_KEY=<wrangler secret에 넣은 값> REAL_KEY=sk-... \
+ *     node scripts/create-vkey.mjs --upstream openai --user me > vkey.json
+ *   npx wrangler kv key put --binding=KEYS_KV "vkey:$(node -p "require('./vkey.json').id")" "$(cat vkey.json)" --remote
+ *   rm vkey.json
+ *
+ * 암호화 포맷은 src/lib/crypto.ts(encryptEnvelope)와 동일하다.
+ * tests/create-vkey.test.ts 가 crypto.ts의 decryptEnvelope로 복호화되는지 검증한다.
+ */
+
+import { parseArgs } from 'node:util';
+
+export async function encryptEnvelope(plaintext, masterKeyB64) {
+  const raw = Buffer.from(masterKeyB64, 'base64');
+  if (raw.length !== 32) throw new Error('KRPII_MASTER_KEY must be 32 bytes (base64)');
+  const kek = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt']);
+  const dekRaw = crypto.getRandomValues(new Uint8Array(32));
+  const dek = await crypto.subtle.importKey('raw', dekRaw, 'AES-GCM', false, ['encrypt']);
+  const dekIv = crypto.getRandomValues(new Uint8Array(12));
+  const encDek = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: dekIv }, kek, dekRaw));
+  const ctIv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(
+    await crypto.subtle.encrypt({ name: 'AES-GCM', iv: ctIv }, dek, new TextEncoder().encode(plaintext)),
+  );
+  // [version(1) | dek_iv(12) | enc_dek_len(2) | enc_dek | ct_iv(12) | ct]
+  const out = Buffer.concat([
+    Buffer.from([0x01]), dekIv, Buffer.from([encDek.length >> 8, encDek.length & 0xff]), encDek, ctIv, ct,
+  ]);
+  return out.toString('base64');
+}
+
+export async function createVirtualKey({ realKey, masterKey, upstream, userId, mode = 'fast' }) {
+  const id = `kp_${crypto.randomUUID().replace(/-/g, '')}`;
+  return {
+    id,
+    user_id: userId,
+    upstream,
+    encrypted_real_key: await encryptEnvelope(realKey, masterKey),
+    detection_mode: mode,
+    block_on_pii: false,
+    daily_budget_microcents: null,
+    status: 'active',
+  };
+}
+
+if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('create-vkey.mjs')) {
+  const { values } = parseArgs({
+    options: {
+      upstream: { type: 'string', default: 'openai' },
+      user: { type: 'string', default: 'default-user' },
+      mode: { type: 'string', default: 'fast' },
+    },
+  });
+  const { KRPII_MASTER_KEY, REAL_KEY } = process.env;
+  if (!KRPII_MASTER_KEY || !REAL_KEY) {
+    console.error('KRPII_MASTER_KEY 와 REAL_KEY 환경변수가 필요합니다.');
+    process.exit(1);
+  }
+  if (!['openai', 'anthropic'].includes(values.upstream)) {
+    console.error('--upstream 은 openai 또는 anthropic');
+    process.exit(1);
+  }
+  const vk = await createVirtualKey({
+    realKey: REAL_KEY, masterKey: KRPII_MASTER_KEY, upstream: values.upstream, userId: values.user, mode: values.mode,
+  });
+  process.stdout.write(JSON.stringify(vk) + '\n');
+}

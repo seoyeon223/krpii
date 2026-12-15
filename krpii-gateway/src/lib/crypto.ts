@@ -30,12 +30,12 @@ export async function encryptEnvelope(
   const masterKey = await importMasterKey(masterKeyB64);
 
   // 1) 새 DEK 생성
-  const dek = await crypto.subtle.generateKey(
+  const dek = (await crypto.subtle.generateKey(
     { name: 'AES-GCM', length: 256 },
     true,
     ['encrypt', 'decrypt'],
-  );
-  const dekRaw = new Uint8Array(await crypto.subtle.exportKey('raw', dek));
+  )) as CryptoKey;
+  const dekRaw = new Uint8Array((await crypto.subtle.exportKey('raw', dek)) as ArrayBuffer);
 
   // 2) DEK를 KEK로 암호화
   const dekIv = crypto.getRandomValues(new Uint8Array(12));
