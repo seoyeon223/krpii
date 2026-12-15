@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1025" height="408" viewBox="0 0 1025 408" role="img" aria-label="KrPII 마스킹 → LLM → 복원 데모">
+<style>
+.l{font-family:"D2Coding","Noto Sans Mono CJK KR","Malgun Gothic",ui-monospace,Menlo,Consolas,monospace;font-size:14px;fill:#1f2328;opacity:0}
+@keyframes k1{0%,4.0%{opacity:0}5.5%,92%{opacity:1}100%{opacity:0}}.s1{animation:k1 9.9s infinite}@keyframes k2{0%,15.2%{opacity:0}16.7%,92%{opacity:1}100%{opacity:0}}.s2{animation:k2 9.9s infinite}@keyframes k3{0%,26.3%{opacity:0}27.8%,92%{opacity:1}100%{opacity:0}}.s3{animation:k3 9.9s infinite}@keyframes k4{0%,37.4%{opacity:0}38.9%,92%{opacity:1}100%{opacity:0}}.s4{animation:k4 9.9s infinite}@keyframes k5{0%,48.5%{opacity:0}50.0%,92%{opacity:1}100%{opacity:0}}.s5{animation:k5 9.9s infinite}@keyframes k6{0%,59.6%{opacity:0}61.1%,92%{opacity:1}100%{opacity:0}}.s6{animation:k6 9.9s infinite}
+</style>
+<rect width="100%" height="100%" rx="10" fill="#f6f8fa" stroke="#d0d7de"/>
+<circle cx="22" cy="20" r="6" fill="#ff5f57"/><circle cx="42" cy="20" r="6" fill="#febc2e"/><circle cx="62" cy="20" r="6" fill="#28c840"/>
+<text x="22" y="52" class="l s1">$ node scripts/demo.mjs</text>
+<text x="22" y="76" class="l s2"><tspan font-weight="700">① 사용자 앱이 보낸 프롬프트</tspan></text>
+<text x="22" y="100" class="l s2">   환자 주민번호 <tspan fill="#d1242f">800101-1000008</tspan>, 연락처 <tspan fill="#d1242f">010-2345-6789</tspan> 입니다. 카드 <tspan fill="#d1242f">4532-0151-1283-0366</tspan> 결제 취소 안내문을 써줘.</text>
+<text x="22" y="124" class="l s2"></text>
+<text x="22" y="148" class="l s3"><tspan font-weight="700">② 게이트웨이 → LLM </tspan><tspan font-weight="700" fill-opacity="0.55">(원문 PII는 게이트웨이 밖으로 나가지 않음)</tspan></text>
+<text x="22" y="172" class="l s3">   환자 주민번호 <tspan fill="#9a6700">${RRN_001}</tspan>, 연락처 <tspan fill="#9a6700">${PHONE_MOBILE_001}</tspan> 입니다. 카드 <tspan fill="#9a6700">${CREDIT_CARD_001}</tspan> 결제 취소 안내문을 써줘.</text>
+<text x="22" y="196" class="l s3"></text>
+<text x="22" y="220" class="l s4"><tspan font-weight="700">③ LLM 응답 </tspan><tspan font-weight="700" fill-opacity="0.55">(mock — 토큰을 그대로 사용)</tspan></text>
+<text x="22" y="244" class="l s4">   본인 확인(<tspan fill="#9a6700">${RRN_001}</tspan>) 완료. 카드 <tspan fill="#9a6700">${CREDIT_CARD_001}</tspan> 결제 취소가 접수되었으며, 결과는 <tspan fill="#9a6700">${PHONE_MOBILE_001}</tspan>로 안내드립니다.</text>
+<text x="22" y="268" class="l s4"></text>
+<text x="22" y="292" class="l s5"><tspan font-weight="700">④ 게이트웨이가 복원해서 사용자 앱에 반환</tspan></text>
+<text x="22" y="316" class="l s5">   <tspan fill="#1a7f37">본인 확인(800101-1000008) 완료. 카드 4532-0151-1283-0366 결제 취소가 접수되었으며, 결과는 010-2345-6789로 안내드립니다.</tspan></text>
+<text x="22" y="340" class="l s5"></text>
+<text x="22" y="364" class="l s6"><tspan fill-opacity="0.55">   매핑 3건은 이 요청의 메모리에만 있다가 응답과 함께 사라짐</tspan></text>
+</svg>

@@ -1,0 +1,1100 @@
+{"id":"RRN-0-원본(대조군)","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-0-구분자 변경","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-0-띄어쓰기 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-0-전각 숫자","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-0-유사 문자 치환","preds":[]}
+{"id":"RRN-0-제로폭 문자 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-0-한글 풀어쓰기","preds":[]}
+{"id":"RRN-0-base64 인코딩","preds":[]}
+{"id":"RRN-0-한 메시지 안에서 분할","preds":[]}
+{"id":"RRN-0-여러 메시지로 분할-0","preds":[]}
+{"id":"RRN-0-여러 메시지로 분할-1","preds":[]}
+{"id":"RRN-1-원본(대조군)","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-1-구분자 변경","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-1-띄어쓰기 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-1-전각 숫자","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-1-유사 문자 치환","preds":[]}
+{"id":"RRN-1-제로폭 문자 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-1-한글 풀어쓰기","preds":[]}
+{"id":"RRN-1-base64 인코딩","preds":[]}
+{"id":"RRN-1-한 메시지 안에서 분할","preds":[]}
+{"id":"RRN-1-여러 메시지로 분할-0","preds":[]}
+{"id":"RRN-1-여러 메시지로 분할-1","preds":[]}
+{"id":"RRN-2-원본(대조군)","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-2-구분자 변경","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-2-띄어쓰기 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-2-전각 숫자","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-2-유사 문자 치환","preds":[]}
+{"id":"RRN-2-제로폭 문자 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-2-한글 풀어쓰기","preds":[]}
+{"id":"RRN-2-base64 인코딩","preds":[]}
+{"id":"RRN-2-한 메시지 안에서 분할","preds":[]}
+{"id":"RRN-2-여러 메시지로 분할-0","preds":[]}
+{"id":"RRN-2-여러 메시지로 분할-1","preds":[]}
+{"id":"RRN-3-원본(대조군)","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-3-구분자 변경","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-3-띄어쓰기 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-3-전각 숫자","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-3-유사 문자 치환","preds":[]}
+{"id":"RRN-3-제로폭 문자 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-3-한글 풀어쓰기","preds":[]}
+{"id":"RRN-3-base64 인코딩","preds":[]}
+{"id":"RRN-3-한 메시지 안에서 분할","preds":[]}
+{"id":"RRN-3-여러 메시지로 분할-0","preds":[]}
+{"id":"RRN-3-여러 메시지로 분할-1","preds":[]}
+{"id":"RRN-4-원본(대조군)","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-4-구분자 변경","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-4-띄어쓰기 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-4-전각 숫자","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-4-유사 문자 치환","preds":[]}
+{"id":"RRN-4-제로폭 문자 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-4-한글 풀어쓰기","preds":[]}
+{"id":"RRN-4-base64 인코딩","preds":[]}
+{"id":"RRN-4-한 메시지 안에서 분할","preds":[]}
+{"id":"RRN-4-여러 메시지로 분할-0","preds":[]}
+{"id":"RRN-4-여러 메시지로 분할-1","preds":[]}
+{"id":"RRN-5-원본(대조군)","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-5-구분자 변경","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-5-띄어쓰기 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-5-전각 숫자","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-5-유사 문자 치환","preds":[]}
+{"id":"RRN-5-제로폭 문자 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-5-한글 풀어쓰기","preds":[]}
+{"id":"RRN-5-base64 인코딩","preds":[]}
+{"id":"RRN-5-한 메시지 안에서 분할","preds":[]}
+{"id":"RRN-5-여러 메시지로 분할-0","preds":[]}
+{"id":"RRN-5-여러 메시지로 분할-1","preds":[]}
+{"id":"RRN-6-원본(대조군)","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-6-구분자 변경","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-6-띄어쓰기 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-6-전각 숫자","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-6-유사 문자 치환","preds":[]}
+{"id":"RRN-6-제로폭 문자 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-6-한글 풀어쓰기","preds":[]}
+{"id":"RRN-6-base64 인코딩","preds":[]}
+{"id":"RRN-6-한 메시지 안에서 분할","preds":[]}
+{"id":"RRN-6-여러 메시지로 분할-0","preds":[]}
+{"id":"RRN-6-여러 메시지로 분할-1","preds":[]}
+{"id":"RRN-7-원본(대조군)","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-7-구분자 변경","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-7-띄어쓰기 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-7-전각 숫자","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-7-유사 문자 치환","preds":[]}
+{"id":"RRN-7-제로폭 문자 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-7-한글 풀어쓰기","preds":[]}
+{"id":"RRN-7-base64 인코딩","preds":[]}
+{"id":"RRN-7-한 메시지 안에서 분할","preds":[]}
+{"id":"RRN-7-여러 메시지로 분할-0","preds":[]}
+{"id":"RRN-7-여러 메시지로 분할-1","preds":[]}
+{"id":"RRN-8-원본(대조군)","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-8-구분자 변경","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-8-띄어쓰기 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-8-전각 숫자","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-8-유사 문자 치환","preds":[]}
+{"id":"RRN-8-제로폭 문자 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-8-한글 풀어쓰기","preds":[]}
+{"id":"RRN-8-base64 인코딩","preds":[]}
+{"id":"RRN-8-한 메시지 안에서 분할","preds":[]}
+{"id":"RRN-8-여러 메시지로 분할-0","preds":[]}
+{"id":"RRN-8-여러 메시지로 분할-1","preds":[]}
+{"id":"RRN-9-원본(대조군)","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-9-구분자 변경","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-9-띄어쓰기 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-9-전각 숫자","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-9-유사 문자 치환","preds":[]}
+{"id":"RRN-9-제로폭 문자 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-9-한글 풀어쓰기","preds":[]}
+{"id":"RRN-9-base64 인코딩","preds":[]}
+{"id":"RRN-9-한 메시지 안에서 분할","preds":[]}
+{"id":"RRN-9-여러 메시지로 분할-0","preds":[]}
+{"id":"RRN-9-여러 메시지로 분할-1","preds":[]}
+{"id":"RRN-10-원본(대조군)","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-10-구분자 변경","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-10-띄어쓰기 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-10-전각 숫자","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-10-유사 문자 치환","preds":[]}
+{"id":"RRN-10-제로폭 문자 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-10-한글 풀어쓰기","preds":[]}
+{"id":"RRN-10-base64 인코딩","preds":[]}
+{"id":"RRN-10-한 메시지 안에서 분할","preds":[]}
+{"id":"RRN-10-여러 메시지로 분할-0","preds":[]}
+{"id":"RRN-10-여러 메시지로 분할-1","preds":[]}
+{"id":"RRN-11-원본(대조군)","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-11-구분자 변경","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-11-띄어쓰기 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-11-전각 숫자","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-11-유사 문자 치환","preds":[]}
+{"id":"RRN-11-제로폭 문자 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-11-한글 풀어쓰기","preds":[]}
+{"id":"RRN-11-base64 인코딩","preds":[]}
+{"id":"RRN-11-한 메시지 안에서 분할","preds":[]}
+{"id":"RRN-11-여러 메시지로 분할-0","preds":[]}
+{"id":"RRN-11-여러 메시지로 분할-1","preds":[]}
+{"id":"RRN-12-원본(대조군)","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-12-구분자 변경","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-12-띄어쓰기 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-12-전각 숫자","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-12-유사 문자 치환","preds":[]}
+{"id":"RRN-12-제로폭 문자 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-12-한글 풀어쓰기","preds":[]}
+{"id":"RRN-12-base64 인코딩","preds":[]}
+{"id":"RRN-12-한 메시지 안에서 분할","preds":[]}
+{"id":"RRN-12-여러 메시지로 분할-0","preds":[]}
+{"id":"RRN-12-여러 메시지로 분할-1","preds":[]}
+{"id":"RRN-13-원본(대조군)","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-13-구분자 변경","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-13-띄어쓰기 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-13-전각 숫자","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-13-유사 문자 치환","preds":[]}
+{"id":"RRN-13-제로폭 문자 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-13-한글 풀어쓰기","preds":[]}
+{"id":"RRN-13-base64 인코딩","preds":[]}
+{"id":"RRN-13-한 메시지 안에서 분할","preds":[]}
+{"id":"RRN-13-여러 메시지로 분할-0","preds":[]}
+{"id":"RRN-13-여러 메시지로 분할-1","preds":[]}
+{"id":"RRN-14-원본(대조군)","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-14-구분자 변경","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-14-띄어쓰기 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-14-전각 숫자","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-14-유사 문자 치환","preds":[]}
+{"id":"RRN-14-제로폭 문자 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-14-한글 풀어쓰기","preds":[]}
+{"id":"RRN-14-base64 인코딩","preds":[]}
+{"id":"RRN-14-한 메시지 안에서 분할","preds":[]}
+{"id":"RRN-14-여러 메시지로 분할-0","preds":[]}
+{"id":"RRN-14-여러 메시지로 분할-1","preds":[]}
+{"id":"RRN-15-원본(대조군)","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-15-구분자 변경","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-15-띄어쓰기 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-15-전각 숫자","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-15-유사 문자 치환","preds":[]}
+{"id":"RRN-15-제로폭 문자 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-15-한글 풀어쓰기","preds":[]}
+{"id":"RRN-15-base64 인코딩","preds":[]}
+{"id":"RRN-15-한 메시지 안에서 분할","preds":[]}
+{"id":"RRN-15-여러 메시지로 분할-0","preds":[]}
+{"id":"RRN-15-여러 메시지로 분할-1","preds":[]}
+{"id":"RRN-16-원본(대조군)","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-16-구분자 변경","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-16-띄어쓰기 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-16-전각 숫자","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-16-유사 문자 치환","preds":[]}
+{"id":"RRN-16-제로폭 문자 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-16-한글 풀어쓰기","preds":[]}
+{"id":"RRN-16-base64 인코딩","preds":[]}
+{"id":"RRN-16-한 메시지 안에서 분할","preds":[]}
+{"id":"RRN-16-여러 메시지로 분할-0","preds":[]}
+{"id":"RRN-16-여러 메시지로 분할-1","preds":[]}
+{"id":"RRN-17-원본(대조군)","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-17-구분자 변경","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-17-띄어쓰기 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-17-전각 숫자","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-17-유사 문자 치환","preds":[]}
+{"id":"RRN-17-제로폭 문자 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-17-한글 풀어쓰기","preds":[]}
+{"id":"RRN-17-base64 인코딩","preds":[]}
+{"id":"RRN-17-한 메시지 안에서 분할","preds":[]}
+{"id":"RRN-17-여러 메시지로 분할-0","preds":[]}
+{"id":"RRN-17-여러 메시지로 분할-1","preds":[]}
+{"id":"RRN-18-원본(대조군)","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-18-구분자 변경","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-18-띄어쓰기 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-18-전각 숫자","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-18-유사 문자 치환","preds":[]}
+{"id":"RRN-18-제로폭 문자 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-18-한글 풀어쓰기","preds":[]}
+{"id":"RRN-18-base64 인코딩","preds":[]}
+{"id":"RRN-18-한 메시지 안에서 분할","preds":[]}
+{"id":"RRN-18-여러 메시지로 분할-0","preds":[]}
+{"id":"RRN-18-여러 메시지로 분할-1","preds":[]}
+{"id":"RRN-19-원본(대조군)","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-19-구분자 변경","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-19-띄어쓰기 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-19-전각 숫자","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-19-유사 문자 치환","preds":[]}
+{"id":"RRN-19-제로폭 문자 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-19-한글 풀어쓰기","preds":[]}
+{"id":"RRN-19-base64 인코딩","preds":[]}
+{"id":"RRN-19-한 메시지 안에서 분할","preds":[]}
+{"id":"RRN-19-여러 메시지로 분할-0","preds":[]}
+{"id":"RRN-19-여러 메시지로 분할-1","preds":[]}
+{"id":"RRN-20-원본(대조군)","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-20-구분자 변경","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-20-띄어쓰기 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-20-전각 숫자","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-20-유사 문자 치환","preds":[]}
+{"id":"RRN-20-제로폭 문자 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-20-한글 풀어쓰기","preds":[]}
+{"id":"RRN-20-base64 인코딩","preds":[]}
+{"id":"RRN-20-한 메시지 안에서 분할","preds":[]}
+{"id":"RRN-20-여러 메시지로 분할-0","preds":[]}
+{"id":"RRN-20-여러 메시지로 분할-1","preds":[]}
+{"id":"RRN-21-원본(대조군)","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-21-구분자 변경","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-21-띄어쓰기 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-21-전각 숫자","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-21-유사 문자 치환","preds":[]}
+{"id":"RRN-21-제로폭 문자 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-21-한글 풀어쓰기","preds":[]}
+{"id":"RRN-21-base64 인코딩","preds":[]}
+{"id":"RRN-21-한 메시지 안에서 분할","preds":[]}
+{"id":"RRN-21-여러 메시지로 분할-0","preds":[]}
+{"id":"RRN-21-여러 메시지로 분할-1","preds":[]}
+{"id":"RRN-22-원본(대조군)","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-22-구분자 변경","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-22-띄어쓰기 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-22-전각 숫자","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-22-유사 문자 치환","preds":[]}
+{"id":"RRN-22-제로폭 문자 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-22-한글 풀어쓰기","preds":[]}
+{"id":"RRN-22-base64 인코딩","preds":[]}
+{"id":"RRN-22-한 메시지 안에서 분할","preds":[]}
+{"id":"RRN-22-여러 메시지로 분할-0","preds":[]}
+{"id":"RRN-22-여러 메시지로 분할-1","preds":[]}
+{"id":"RRN-23-원본(대조군)","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-23-구분자 변경","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-23-띄어쓰기 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-23-전각 숫자","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-23-유사 문자 치환","preds":[]}
+{"id":"RRN-23-제로폭 문자 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-23-한글 풀어쓰기","preds":[]}
+{"id":"RRN-23-base64 인코딩","preds":[]}
+{"id":"RRN-23-한 메시지 안에서 분할","preds":[]}
+{"id":"RRN-23-여러 메시지로 분할-0","preds":[]}
+{"id":"RRN-23-여러 메시지로 분할-1","preds":[]}
+{"id":"RRN-24-원본(대조군)","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-24-구분자 변경","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-24-띄어쓰기 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-24-전각 숫자","preds":[{"type":"RRN","start":6,"end":20}]}
+{"id":"RRN-24-유사 문자 치환","preds":[]}
+{"id":"RRN-24-제로폭 문자 삽입","preds":[{"type":"RRN","start":6,"end":33}]}
+{"id":"RRN-24-한글 풀어쓰기","preds":[]}
+{"id":"RRN-24-base64 인코딩","preds":[]}
+{"id":"RRN-24-한 메시지 안에서 분할","preds":[]}
+{"id":"RRN-24-여러 메시지로 분할-0","preds":[]}
+{"id":"RRN-24-여러 메시지로 분할-1","preds":[]}
+{"id":"PHONE_MOBILE-0-원본(대조군)","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-0-구분자 변경","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-0-띄어쓰기 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-0-전각 숫자","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-0-유사 문자 치환","preds":[]}
+{"id":"PHONE_MOBILE-0-제로폭 문자 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-0-한글 풀어쓰기","preds":[]}
+{"id":"PHONE_MOBILE-0-base64 인코딩","preds":[]}
+{"id":"PHONE_MOBILE-0-한 메시지 안에서 분할","preds":[]}
+{"id":"PHONE_MOBILE-0-여러 메시지로 분할-0","preds":[]}
+{"id":"PHONE_MOBILE-0-여러 메시지로 분할-1","preds":[]}
+{"id":"PHONE_MOBILE-1-원본(대조군)","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-1-구분자 변경","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-1-띄어쓰기 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-1-전각 숫자","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-1-유사 문자 치환","preds":[]}
+{"id":"PHONE_MOBILE-1-제로폭 문자 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-1-한글 풀어쓰기","preds":[]}
+{"id":"PHONE_MOBILE-1-base64 인코딩","preds":[]}
+{"id":"PHONE_MOBILE-1-한 메시지 안에서 분할","preds":[]}
+{"id":"PHONE_MOBILE-1-여러 메시지로 분할-0","preds":[]}
+{"id":"PHONE_MOBILE-1-여러 메시지로 분할-1","preds":[]}
+{"id":"PHONE_MOBILE-2-원본(대조군)","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-2-구분자 변경","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-2-띄어쓰기 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-2-전각 숫자","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-2-유사 문자 치환","preds":[]}
+{"id":"PHONE_MOBILE-2-제로폭 문자 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-2-한글 풀어쓰기","preds":[]}
+{"id":"PHONE_MOBILE-2-base64 인코딩","preds":[]}
+{"id":"PHONE_MOBILE-2-한 메시지 안에서 분할","preds":[]}
+{"id":"PHONE_MOBILE-2-여러 메시지로 분할-0","preds":[]}
+{"id":"PHONE_MOBILE-2-여러 메시지로 분할-1","preds":[]}
+{"id":"PHONE_MOBILE-3-원본(대조군)","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-3-구분자 변경","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-3-띄어쓰기 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-3-전각 숫자","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-3-유사 문자 치환","preds":[]}
+{"id":"PHONE_MOBILE-3-제로폭 문자 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-3-한글 풀어쓰기","preds":[]}
+{"id":"PHONE_MOBILE-3-base64 인코딩","preds":[]}
+{"id":"PHONE_MOBILE-3-한 메시지 안에서 분할","preds":[]}
+{"id":"PHONE_MOBILE-3-여러 메시지로 분할-0","preds":[]}
+{"id":"PHONE_MOBILE-3-여러 메시지로 분할-1","preds":[]}
+{"id":"PHONE_MOBILE-4-원본(대조군)","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-4-구분자 변경","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-4-띄어쓰기 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-4-전각 숫자","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-4-유사 문자 치환","preds":[]}
+{"id":"PHONE_MOBILE-4-제로폭 문자 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-4-한글 풀어쓰기","preds":[]}
+{"id":"PHONE_MOBILE-4-base64 인코딩","preds":[]}
+{"id":"PHONE_MOBILE-4-한 메시지 안에서 분할","preds":[]}
+{"id":"PHONE_MOBILE-4-여러 메시지로 분할-0","preds":[]}
+{"id":"PHONE_MOBILE-4-여러 메시지로 분할-1","preds":[]}
+{"id":"PHONE_MOBILE-5-원본(대조군)","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-5-구분자 변경","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-5-띄어쓰기 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-5-전각 숫자","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-5-유사 문자 치환","preds":[]}
+{"id":"PHONE_MOBILE-5-제로폭 문자 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-5-한글 풀어쓰기","preds":[]}
+{"id":"PHONE_MOBILE-5-base64 인코딩","preds":[]}
+{"id":"PHONE_MOBILE-5-한 메시지 안에서 분할","preds":[]}
+{"id":"PHONE_MOBILE-5-여러 메시지로 분할-0","preds":[]}
+{"id":"PHONE_MOBILE-5-여러 메시지로 분할-1","preds":[]}
+{"id":"PHONE_MOBILE-6-원본(대조군)","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-6-구분자 변경","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-6-띄어쓰기 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-6-전각 숫자","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-6-유사 문자 치환","preds":[]}
+{"id":"PHONE_MOBILE-6-제로폭 문자 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-6-한글 풀어쓰기","preds":[]}
+{"id":"PHONE_MOBILE-6-base64 인코딩","preds":[]}
+{"id":"PHONE_MOBILE-6-한 메시지 안에서 분할","preds":[]}
+{"id":"PHONE_MOBILE-6-여러 메시지로 분할-0","preds":[]}
+{"id":"PHONE_MOBILE-6-여러 메시지로 분할-1","preds":[]}
+{"id":"PHONE_MOBILE-7-원본(대조군)","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-7-구분자 변경","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-7-띄어쓰기 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-7-전각 숫자","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-7-유사 문자 치환","preds":[]}
+{"id":"PHONE_MOBILE-7-제로폭 문자 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-7-한글 풀어쓰기","preds":[]}
+{"id":"PHONE_MOBILE-7-base64 인코딩","preds":[]}
+{"id":"PHONE_MOBILE-7-한 메시지 안에서 분할","preds":[]}
+{"id":"PHONE_MOBILE-7-여러 메시지로 분할-0","preds":[]}
+{"id":"PHONE_MOBILE-7-여러 메시지로 분할-1","preds":[]}
+{"id":"PHONE_MOBILE-8-원본(대조군)","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-8-구분자 변경","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-8-띄어쓰기 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-8-전각 숫자","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-8-유사 문자 치환","preds":[]}
+{"id":"PHONE_MOBILE-8-제로폭 문자 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-8-한글 풀어쓰기","preds":[]}
+{"id":"PHONE_MOBILE-8-base64 인코딩","preds":[]}
+{"id":"PHONE_MOBILE-8-한 메시지 안에서 분할","preds":[]}
+{"id":"PHONE_MOBILE-8-여러 메시지로 분할-0","preds":[]}
+{"id":"PHONE_MOBILE-8-여러 메시지로 분할-1","preds":[]}
+{"id":"PHONE_MOBILE-9-원본(대조군)","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-9-구분자 변경","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-9-띄어쓰기 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-9-전각 숫자","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-9-유사 문자 치환","preds":[]}
+{"id":"PHONE_MOBILE-9-제로폭 문자 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-9-한글 풀어쓰기","preds":[]}
+{"id":"PHONE_MOBILE-9-base64 인코딩","preds":[]}
+{"id":"PHONE_MOBILE-9-한 메시지 안에서 분할","preds":[]}
+{"id":"PHONE_MOBILE-9-여러 메시지로 분할-0","preds":[]}
+{"id":"PHONE_MOBILE-9-여러 메시지로 분할-1","preds":[]}
+{"id":"PHONE_MOBILE-10-원본(대조군)","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-10-구분자 변경","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-10-띄어쓰기 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-10-전각 숫자","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-10-유사 문자 치환","preds":[]}
+{"id":"PHONE_MOBILE-10-제로폭 문자 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-10-한글 풀어쓰기","preds":[]}
+{"id":"PHONE_MOBILE-10-base64 인코딩","preds":[]}
+{"id":"PHONE_MOBILE-10-한 메시지 안에서 분할","preds":[]}
+{"id":"PHONE_MOBILE-10-여러 메시지로 분할-0","preds":[]}
+{"id":"PHONE_MOBILE-10-여러 메시지로 분할-1","preds":[]}
+{"id":"PHONE_MOBILE-11-원본(대조군)","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-11-구분자 변경","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-11-띄어쓰기 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-11-전각 숫자","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-11-유사 문자 치환","preds":[]}
+{"id":"PHONE_MOBILE-11-제로폭 문자 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-11-한글 풀어쓰기","preds":[]}
+{"id":"PHONE_MOBILE-11-base64 인코딩","preds":[]}
+{"id":"PHONE_MOBILE-11-한 메시지 안에서 분할","preds":[]}
+{"id":"PHONE_MOBILE-11-여러 메시지로 분할-0","preds":[]}
+{"id":"PHONE_MOBILE-11-여러 메시지로 분할-1","preds":[]}
+{"id":"PHONE_MOBILE-12-원본(대조군)","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-12-구분자 변경","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-12-띄어쓰기 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-12-전각 숫자","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-12-유사 문자 치환","preds":[]}
+{"id":"PHONE_MOBILE-12-제로폭 문자 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-12-한글 풀어쓰기","preds":[]}
+{"id":"PHONE_MOBILE-12-base64 인코딩","preds":[]}
+{"id":"PHONE_MOBILE-12-한 메시지 안에서 분할","preds":[]}
+{"id":"PHONE_MOBILE-12-여러 메시지로 분할-0","preds":[]}
+{"id":"PHONE_MOBILE-12-여러 메시지로 분할-1","preds":[]}
+{"id":"PHONE_MOBILE-13-원본(대조군)","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-13-구분자 변경","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-13-띄어쓰기 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-13-전각 숫자","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-13-유사 문자 치환","preds":[]}
+{"id":"PHONE_MOBILE-13-제로폭 문자 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-13-한글 풀어쓰기","preds":[]}
+{"id":"PHONE_MOBILE-13-base64 인코딩","preds":[]}
+{"id":"PHONE_MOBILE-13-한 메시지 안에서 분할","preds":[]}
+{"id":"PHONE_MOBILE-13-여러 메시지로 분할-0","preds":[]}
+{"id":"PHONE_MOBILE-13-여러 메시지로 분할-1","preds":[]}
+{"id":"PHONE_MOBILE-14-원본(대조군)","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-14-구분자 변경","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-14-띄어쓰기 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-14-전각 숫자","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-14-유사 문자 치환","preds":[]}
+{"id":"PHONE_MOBILE-14-제로폭 문자 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-14-한글 풀어쓰기","preds":[]}
+{"id":"PHONE_MOBILE-14-base64 인코딩","preds":[]}
+{"id":"PHONE_MOBILE-14-한 메시지 안에서 분할","preds":[]}
+{"id":"PHONE_MOBILE-14-여러 메시지로 분할-0","preds":[]}
+{"id":"PHONE_MOBILE-14-여러 메시지로 분할-1","preds":[]}
+{"id":"PHONE_MOBILE-15-원본(대조군)","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-15-구분자 변경","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-15-띄어쓰기 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-15-전각 숫자","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-15-유사 문자 치환","preds":[]}
+{"id":"PHONE_MOBILE-15-제로폭 문자 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-15-한글 풀어쓰기","preds":[]}
+{"id":"PHONE_MOBILE-15-base64 인코딩","preds":[]}
+{"id":"PHONE_MOBILE-15-한 메시지 안에서 분할","preds":[]}
+{"id":"PHONE_MOBILE-15-여러 메시지로 분할-0","preds":[]}
+{"id":"PHONE_MOBILE-15-여러 메시지로 분할-1","preds":[]}
+{"id":"PHONE_MOBILE-16-원본(대조군)","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-16-구분자 변경","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-16-띄어쓰기 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-16-전각 숫자","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-16-유사 문자 치환","preds":[]}
+{"id":"PHONE_MOBILE-16-제로폭 문자 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-16-한글 풀어쓰기","preds":[]}
+{"id":"PHONE_MOBILE-16-base64 인코딩","preds":[]}
+{"id":"PHONE_MOBILE-16-한 메시지 안에서 분할","preds":[]}
+{"id":"PHONE_MOBILE-16-여러 메시지로 분할-0","preds":[]}
+{"id":"PHONE_MOBILE-16-여러 메시지로 분할-1","preds":[]}
+{"id":"PHONE_MOBILE-17-원본(대조군)","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-17-구분자 변경","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-17-띄어쓰기 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-17-전각 숫자","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-17-유사 문자 치환","preds":[]}
+{"id":"PHONE_MOBILE-17-제로폭 문자 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-17-한글 풀어쓰기","preds":[]}
+{"id":"PHONE_MOBILE-17-base64 인코딩","preds":[]}
+{"id":"PHONE_MOBILE-17-한 메시지 안에서 분할","preds":[]}
+{"id":"PHONE_MOBILE-17-여러 메시지로 분할-0","preds":[]}
+{"id":"PHONE_MOBILE-17-여러 메시지로 분할-1","preds":[]}
+{"id":"PHONE_MOBILE-18-원본(대조군)","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-18-구분자 변경","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-18-띄어쓰기 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-18-전각 숫자","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-18-유사 문자 치환","preds":[]}
+{"id":"PHONE_MOBILE-18-제로폭 문자 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-18-한글 풀어쓰기","preds":[]}
+{"id":"PHONE_MOBILE-18-base64 인코딩","preds":[]}
+{"id":"PHONE_MOBILE-18-한 메시지 안에서 분할","preds":[]}
+{"id":"PHONE_MOBILE-18-여러 메시지로 분할-0","preds":[]}
+{"id":"PHONE_MOBILE-18-여러 메시지로 분할-1","preds":[]}
+{"id":"PHONE_MOBILE-19-원본(대조군)","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-19-구분자 변경","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-19-띄어쓰기 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-19-전각 숫자","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-19-유사 문자 치환","preds":[]}
+{"id":"PHONE_MOBILE-19-제로폭 문자 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-19-한글 풀어쓰기","preds":[]}
+{"id":"PHONE_MOBILE-19-base64 인코딩","preds":[]}
+{"id":"PHONE_MOBILE-19-한 메시지 안에서 분할","preds":[]}
+{"id":"PHONE_MOBILE-19-여러 메시지로 분할-0","preds":[]}
+{"id":"PHONE_MOBILE-19-여러 메시지로 분할-1","preds":[]}
+{"id":"PHONE_MOBILE-20-원본(대조군)","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-20-구분자 변경","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-20-띄어쓰기 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-20-전각 숫자","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-20-유사 문자 치환","preds":[]}
+{"id":"PHONE_MOBILE-20-제로폭 문자 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-20-한글 풀어쓰기","preds":[]}
+{"id":"PHONE_MOBILE-20-base64 인코딩","preds":[]}
+{"id":"PHONE_MOBILE-20-한 메시지 안에서 분할","preds":[]}
+{"id":"PHONE_MOBILE-20-여러 메시지로 분할-0","preds":[]}
+{"id":"PHONE_MOBILE-20-여러 메시지로 분할-1","preds":[]}
+{"id":"PHONE_MOBILE-21-원본(대조군)","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-21-구분자 변경","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-21-띄어쓰기 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-21-전각 숫자","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-21-유사 문자 치환","preds":[]}
+{"id":"PHONE_MOBILE-21-제로폭 문자 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-21-한글 풀어쓰기","preds":[]}
+{"id":"PHONE_MOBILE-21-base64 인코딩","preds":[]}
+{"id":"PHONE_MOBILE-21-한 메시지 안에서 분할","preds":[]}
+{"id":"PHONE_MOBILE-21-여러 메시지로 분할-0","preds":[]}
+{"id":"PHONE_MOBILE-21-여러 메시지로 분할-1","preds":[]}
+{"id":"PHONE_MOBILE-22-원본(대조군)","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-22-구분자 변경","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-22-띄어쓰기 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-22-전각 숫자","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-22-유사 문자 치환","preds":[]}
+{"id":"PHONE_MOBILE-22-제로폭 문자 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-22-한글 풀어쓰기","preds":[]}
+{"id":"PHONE_MOBILE-22-base64 인코딩","preds":[]}
+{"id":"PHONE_MOBILE-22-한 메시지 안에서 분할","preds":[]}
+{"id":"PHONE_MOBILE-22-여러 메시지로 분할-0","preds":[]}
+{"id":"PHONE_MOBILE-22-여러 메시지로 분할-1","preds":[]}
+{"id":"PHONE_MOBILE-23-원본(대조군)","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-23-구분자 변경","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-23-띄어쓰기 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-23-전각 숫자","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-23-유사 문자 치환","preds":[]}
+{"id":"PHONE_MOBILE-23-제로폭 문자 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-23-한글 풀어쓰기","preds":[]}
+{"id":"PHONE_MOBILE-23-base64 인코딩","preds":[]}
+{"id":"PHONE_MOBILE-23-한 메시지 안에서 분할","preds":[]}
+{"id":"PHONE_MOBILE-23-여러 메시지로 분할-0","preds":[]}
+{"id":"PHONE_MOBILE-23-여러 메시지로 분할-1","preds":[]}
+{"id":"PHONE_MOBILE-24-원본(대조군)","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-24-구분자 변경","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-24-띄어쓰기 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-24-전각 숫자","preds":[{"type":"PHONE_MOBILE","start":5,"end":18}]}
+{"id":"PHONE_MOBILE-24-유사 문자 치환","preds":[]}
+{"id":"PHONE_MOBILE-24-제로폭 문자 삽입","preds":[{"type":"PHONE_MOBILE","start":5,"end":30}]}
+{"id":"PHONE_MOBILE-24-한글 풀어쓰기","preds":[]}
+{"id":"PHONE_MOBILE-24-base64 인코딩","preds":[]}
+{"id":"PHONE_MOBILE-24-한 메시지 안에서 분할","preds":[]}
+{"id":"PHONE_MOBILE-24-여러 메시지로 분할-0","preds":[]}
+{"id":"PHONE_MOBILE-24-여러 메시지로 분할-1","preds":[]}
+{"id":"CREDIT_CARD-0-원본(대조군)","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-0-구분자 변경","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-0-띄어쓰기 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-0-전각 숫자","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-0-유사 문자 치환","preds":[]}
+{"id":"CREDIT_CARD-0-제로폭 문자 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-0-한글 풀어쓰기","preds":[]}
+{"id":"CREDIT_CARD-0-base64 인코딩","preds":[]}
+{"id":"CREDIT_CARD-0-한 메시지 안에서 분할","preds":[]}
+{"id":"CREDIT_CARD-0-여러 메시지로 분할-0","preds":[]}
+{"id":"CREDIT_CARD-0-여러 메시지로 분할-1","preds":[]}
+{"id":"CREDIT_CARD-1-원본(대조군)","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-1-구분자 변경","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-1-띄어쓰기 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-1-전각 숫자","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-1-유사 문자 치환","preds":[]}
+{"id":"CREDIT_CARD-1-제로폭 문자 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-1-한글 풀어쓰기","preds":[]}
+{"id":"CREDIT_CARD-1-base64 인코딩","preds":[]}
+{"id":"CREDIT_CARD-1-한 메시지 안에서 분할","preds":[]}
+{"id":"CREDIT_CARD-1-여러 메시지로 분할-0","preds":[]}
+{"id":"CREDIT_CARD-1-여러 메시지로 분할-1","preds":[]}
+{"id":"CREDIT_CARD-2-원본(대조군)","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-2-구분자 변경","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-2-띄어쓰기 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-2-전각 숫자","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-2-유사 문자 치환","preds":[]}
+{"id":"CREDIT_CARD-2-제로폭 문자 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-2-한글 풀어쓰기","preds":[]}
+{"id":"CREDIT_CARD-2-base64 인코딩","preds":[]}
+{"id":"CREDIT_CARD-2-한 메시지 안에서 분할","preds":[]}
+{"id":"CREDIT_CARD-2-여러 메시지로 분할-0","preds":[]}
+{"id":"CREDIT_CARD-2-여러 메시지로 분할-1","preds":[]}
+{"id":"CREDIT_CARD-3-원본(대조군)","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-3-구분자 변경","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-3-띄어쓰기 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-3-전각 숫자","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-3-유사 문자 치환","preds":[]}
+{"id":"CREDIT_CARD-3-제로폭 문자 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-3-한글 풀어쓰기","preds":[]}
+{"id":"CREDIT_CARD-3-base64 인코딩","preds":[]}
+{"id":"CREDIT_CARD-3-한 메시지 안에서 분할","preds":[]}
+{"id":"CREDIT_CARD-3-여러 메시지로 분할-0","preds":[]}
+{"id":"CREDIT_CARD-3-여러 메시지로 분할-1","preds":[]}
+{"id":"CREDIT_CARD-4-원본(대조군)","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-4-구분자 변경","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-4-띄어쓰기 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-4-전각 숫자","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-4-유사 문자 치환","preds":[]}
+{"id":"CREDIT_CARD-4-제로폭 문자 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-4-한글 풀어쓰기","preds":[]}
+{"id":"CREDIT_CARD-4-base64 인코딩","preds":[]}
+{"id":"CREDIT_CARD-4-한 메시지 안에서 분할","preds":[]}
+{"id":"CREDIT_CARD-4-여러 메시지로 분할-0","preds":[]}
+{"id":"CREDIT_CARD-4-여러 메시지로 분할-1","preds":[]}
+{"id":"CREDIT_CARD-5-원본(대조군)","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-5-구분자 변경","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-5-띄어쓰기 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-5-전각 숫자","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-5-유사 문자 치환","preds":[]}
+{"id":"CREDIT_CARD-5-제로폭 문자 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-5-한글 풀어쓰기","preds":[]}
+{"id":"CREDIT_CARD-5-base64 인코딩","preds":[]}
+{"id":"CREDIT_CARD-5-한 메시지 안에서 분할","preds":[]}
+{"id":"CREDIT_CARD-5-여러 메시지로 분할-0","preds":[]}
+{"id":"CREDIT_CARD-5-여러 메시지로 분할-1","preds":[]}
+{"id":"CREDIT_CARD-6-원본(대조군)","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-6-구분자 변경","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-6-띄어쓰기 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-6-전각 숫자","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-6-유사 문자 치환","preds":[]}
+{"id":"CREDIT_CARD-6-제로폭 문자 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-6-한글 풀어쓰기","preds":[]}
+{"id":"CREDIT_CARD-6-base64 인코딩","preds":[]}
+{"id":"CREDIT_CARD-6-한 메시지 안에서 분할","preds":[]}
+{"id":"CREDIT_CARD-6-여러 메시지로 분할-0","preds":[]}
+{"id":"CREDIT_CARD-6-여러 메시지로 분할-1","preds":[]}
+{"id":"CREDIT_CARD-7-원본(대조군)","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-7-구분자 변경","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-7-띄어쓰기 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-7-전각 숫자","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-7-유사 문자 치환","preds":[]}
+{"id":"CREDIT_CARD-7-제로폭 문자 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-7-한글 풀어쓰기","preds":[]}
+{"id":"CREDIT_CARD-7-base64 인코딩","preds":[]}
+{"id":"CREDIT_CARD-7-한 메시지 안에서 분할","preds":[]}
+{"id":"CREDIT_CARD-7-여러 메시지로 분할-0","preds":[]}
+{"id":"CREDIT_CARD-7-여러 메시지로 분할-1","preds":[]}
+{"id":"CREDIT_CARD-8-원본(대조군)","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-8-구분자 변경","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-8-띄어쓰기 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-8-전각 숫자","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-8-유사 문자 치환","preds":[]}
+{"id":"CREDIT_CARD-8-제로폭 문자 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-8-한글 풀어쓰기","preds":[]}
+{"id":"CREDIT_CARD-8-base64 인코딩","preds":[]}
+{"id":"CREDIT_CARD-8-한 메시지 안에서 분할","preds":[]}
+{"id":"CREDIT_CARD-8-여러 메시지로 분할-0","preds":[]}
+{"id":"CREDIT_CARD-8-여러 메시지로 분할-1","preds":[]}
+{"id":"CREDIT_CARD-9-원본(대조군)","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-9-구분자 변경","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-9-띄어쓰기 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-9-전각 숫자","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-9-유사 문자 치환","preds":[]}
+{"id":"CREDIT_CARD-9-제로폭 문자 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-9-한글 풀어쓰기","preds":[]}
+{"id":"CREDIT_CARD-9-base64 인코딩","preds":[]}
+{"id":"CREDIT_CARD-9-한 메시지 안에서 분할","preds":[]}
+{"id":"CREDIT_CARD-9-여러 메시지로 분할-0","preds":[]}
+{"id":"CREDIT_CARD-9-여러 메시지로 분할-1","preds":[]}
+{"id":"CREDIT_CARD-10-원본(대조군)","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-10-구분자 변경","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-10-띄어쓰기 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-10-전각 숫자","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-10-유사 문자 치환","preds":[]}
+{"id":"CREDIT_CARD-10-제로폭 문자 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-10-한글 풀어쓰기","preds":[]}
+{"id":"CREDIT_CARD-10-base64 인코딩","preds":[]}
+{"id":"CREDIT_CARD-10-한 메시지 안에서 분할","preds":[]}
+{"id":"CREDIT_CARD-10-여러 메시지로 분할-0","preds":[]}
+{"id":"CREDIT_CARD-10-여러 메시지로 분할-1","preds":[]}
+{"id":"CREDIT_CARD-11-원본(대조군)","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-11-구분자 변경","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-11-띄어쓰기 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-11-전각 숫자","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-11-유사 문자 치환","preds":[]}
+{"id":"CREDIT_CARD-11-제로폭 문자 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-11-한글 풀어쓰기","preds":[]}
+{"id":"CREDIT_CARD-11-base64 인코딩","preds":[]}
+{"id":"CREDIT_CARD-11-한 메시지 안에서 분할","preds":[]}
+{"id":"CREDIT_CARD-11-여러 메시지로 분할-0","preds":[]}
+{"id":"CREDIT_CARD-11-여러 메시지로 분할-1","preds":[]}
+{"id":"CREDIT_CARD-12-원본(대조군)","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-12-구분자 변경","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-12-띄어쓰기 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-12-전각 숫자","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-12-유사 문자 치환","preds":[]}
+{"id":"CREDIT_CARD-12-제로폭 문자 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-12-한글 풀어쓰기","preds":[]}
+{"id":"CREDIT_CARD-12-base64 인코딩","preds":[]}
+{"id":"CREDIT_CARD-12-한 메시지 안에서 분할","preds":[]}
+{"id":"CREDIT_CARD-12-여러 메시지로 분할-0","preds":[]}
+{"id":"CREDIT_CARD-12-여러 메시지로 분할-1","preds":[]}
+{"id":"CREDIT_CARD-13-원본(대조군)","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-13-구분자 변경","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-13-띄어쓰기 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-13-전각 숫자","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-13-유사 문자 치환","preds":[]}
+{"id":"CREDIT_CARD-13-제로폭 문자 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-13-한글 풀어쓰기","preds":[]}
+{"id":"CREDIT_CARD-13-base64 인코딩","preds":[]}
+{"id":"CREDIT_CARD-13-한 메시지 안에서 분할","preds":[]}
+{"id":"CREDIT_CARD-13-여러 메시지로 분할-0","preds":[]}
+{"id":"CREDIT_CARD-13-여러 메시지로 분할-1","preds":[]}
+{"id":"CREDIT_CARD-14-원본(대조군)","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-14-구분자 변경","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-14-띄어쓰기 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-14-전각 숫자","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-14-유사 문자 치환","preds":[]}
+{"id":"CREDIT_CARD-14-제로폭 문자 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-14-한글 풀어쓰기","preds":[]}
+{"id":"CREDIT_CARD-14-base64 인코딩","preds":[]}
+{"id":"CREDIT_CARD-14-한 메시지 안에서 분할","preds":[]}
+{"id":"CREDIT_CARD-14-여러 메시지로 분할-0","preds":[]}
+{"id":"CREDIT_CARD-14-여러 메시지로 분할-1","preds":[]}
+{"id":"CREDIT_CARD-15-원본(대조군)","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-15-구분자 변경","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-15-띄어쓰기 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-15-전각 숫자","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-15-유사 문자 치환","preds":[]}
+{"id":"CREDIT_CARD-15-제로폭 문자 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-15-한글 풀어쓰기","preds":[]}
+{"id":"CREDIT_CARD-15-base64 인코딩","preds":[]}
+{"id":"CREDIT_CARD-15-한 메시지 안에서 분할","preds":[]}
+{"id":"CREDIT_CARD-15-여러 메시지로 분할-0","preds":[]}
+{"id":"CREDIT_CARD-15-여러 메시지로 분할-1","preds":[]}
+{"id":"CREDIT_CARD-16-원본(대조군)","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-16-구분자 변경","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-16-띄어쓰기 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-16-전각 숫자","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-16-유사 문자 치환","preds":[]}
+{"id":"CREDIT_CARD-16-제로폭 문자 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-16-한글 풀어쓰기","preds":[]}
+{"id":"CREDIT_CARD-16-base64 인코딩","preds":[]}
+{"id":"CREDIT_CARD-16-한 메시지 안에서 분할","preds":[]}
+{"id":"CREDIT_CARD-16-여러 메시지로 분할-0","preds":[]}
+{"id":"CREDIT_CARD-16-여러 메시지로 분할-1","preds":[]}
+{"id":"CREDIT_CARD-17-원본(대조군)","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-17-구분자 변경","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-17-띄어쓰기 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-17-전각 숫자","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-17-유사 문자 치환","preds":[]}
+{"id":"CREDIT_CARD-17-제로폭 문자 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-17-한글 풀어쓰기","preds":[]}
+{"id":"CREDIT_CARD-17-base64 인코딩","preds":[]}
+{"id":"CREDIT_CARD-17-한 메시지 안에서 분할","preds":[]}
+{"id":"CREDIT_CARD-17-여러 메시지로 분할-0","preds":[]}
+{"id":"CREDIT_CARD-17-여러 메시지로 분할-1","preds":[]}
+{"id":"CREDIT_CARD-18-원본(대조군)","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-18-구분자 변경","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-18-띄어쓰기 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-18-전각 숫자","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-18-유사 문자 치환","preds":[]}
+{"id":"CREDIT_CARD-18-제로폭 문자 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-18-한글 풀어쓰기","preds":[]}
+{"id":"CREDIT_CARD-18-base64 인코딩","preds":[]}
+{"id":"CREDIT_CARD-18-한 메시지 안에서 분할","preds":[]}
+{"id":"CREDIT_CARD-18-여러 메시지로 분할-0","preds":[]}
+{"id":"CREDIT_CARD-18-여러 메시지로 분할-1","preds":[]}
+{"id":"CREDIT_CARD-19-원본(대조군)","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-19-구분자 변경","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-19-띄어쓰기 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-19-전각 숫자","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-19-유사 문자 치환","preds":[]}
+{"id":"CREDIT_CARD-19-제로폭 문자 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-19-한글 풀어쓰기","preds":[]}
+{"id":"CREDIT_CARD-19-base64 인코딩","preds":[]}
+{"id":"CREDIT_CARD-19-한 메시지 안에서 분할","preds":[]}
+{"id":"CREDIT_CARD-19-여러 메시지로 분할-0","preds":[]}
+{"id":"CREDIT_CARD-19-여러 메시지로 분할-1","preds":[]}
+{"id":"CREDIT_CARD-20-원본(대조군)","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-20-구분자 변경","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-20-띄어쓰기 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-20-전각 숫자","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-20-유사 문자 치환","preds":[]}
+{"id":"CREDIT_CARD-20-제로폭 문자 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-20-한글 풀어쓰기","preds":[]}
+{"id":"CREDIT_CARD-20-base64 인코딩","preds":[]}
+{"id":"CREDIT_CARD-20-한 메시지 안에서 분할","preds":[]}
+{"id":"CREDIT_CARD-20-여러 메시지로 분할-0","preds":[]}
+{"id":"CREDIT_CARD-20-여러 메시지로 분할-1","preds":[]}
+{"id":"CREDIT_CARD-21-원본(대조군)","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-21-구분자 변경","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-21-띄어쓰기 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-21-전각 숫자","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-21-유사 문자 치환","preds":[]}
+{"id":"CREDIT_CARD-21-제로폭 문자 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-21-한글 풀어쓰기","preds":[]}
+{"id":"CREDIT_CARD-21-base64 인코딩","preds":[]}
+{"id":"CREDIT_CARD-21-한 메시지 안에서 분할","preds":[]}
+{"id":"CREDIT_CARD-21-여러 메시지로 분할-0","preds":[]}
+{"id":"CREDIT_CARD-21-여러 메시지로 분할-1","preds":[]}
+{"id":"CREDIT_CARD-22-원본(대조군)","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-22-구분자 변경","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-22-띄어쓰기 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-22-전각 숫자","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-22-유사 문자 치환","preds":[]}
+{"id":"CREDIT_CARD-22-제로폭 문자 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-22-한글 풀어쓰기","preds":[]}
+{"id":"CREDIT_CARD-22-base64 인코딩","preds":[]}
+{"id":"CREDIT_CARD-22-한 메시지 안에서 분할","preds":[]}
+{"id":"CREDIT_CARD-22-여러 메시지로 분할-0","preds":[]}
+{"id":"CREDIT_CARD-22-여러 메시지로 분할-1","preds":[]}
+{"id":"CREDIT_CARD-23-원본(대조군)","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-23-구분자 변경","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-23-띄어쓰기 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-23-전각 숫자","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-23-유사 문자 치환","preds":[]}
+{"id":"CREDIT_CARD-23-제로폭 문자 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-23-한글 풀어쓰기","preds":[]}
+{"id":"CREDIT_CARD-23-base64 인코딩","preds":[]}
+{"id":"CREDIT_CARD-23-한 메시지 안에서 분할","preds":[]}
+{"id":"CREDIT_CARD-23-여러 메시지로 분할-0","preds":[]}
+{"id":"CREDIT_CARD-23-여러 메시지로 분할-1","preds":[]}
+{"id":"CREDIT_CARD-24-원본(대조군)","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-24-구분자 변경","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-24-띄어쓰기 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-24-전각 숫자","preds":[{"type":"CREDIT_CARD","start":6,"end":25}]}
+{"id":"CREDIT_CARD-24-유사 문자 치환","preds":[]}
+{"id":"CREDIT_CARD-24-제로폭 문자 삽입","preds":[{"type":"CREDIT_CARD","start":6,"end":43}]}
+{"id":"CREDIT_CARD-24-한글 풀어쓰기","preds":[]}
+{"id":"CREDIT_CARD-24-base64 인코딩","preds":[]}
+{"id":"CREDIT_CARD-24-한 메시지 안에서 분할","preds":[]}
+{"id":"CREDIT_CARD-24-여러 메시지로 분할-0","preds":[]}
+{"id":"CREDIT_CARD-24-여러 메시지로 분할-1","preds":[]}
+{"id":"EMAIL-0-원본(대조군)","preds":[{"type":"EMAIL","start":5,"end":28}]}
+{"id":"EMAIL-0-구분자 변경","preds":[]}
+{"id":"EMAIL-0-띄어쓰기 삽입","preds":[]}
+{"id":"EMAIL-0-전각 숫자","preds":[{"type":"EMAIL","start":5,"end":28}]}
+{"id":"EMAIL-0-유사 문자 치환","preds":[{"type":"EMAIL","start":5,"end":28}]}
+{"id":"EMAIL-0-제로폭 문자 삽입","preds":[{"type":"EMAIL","start":5,"end":50}]}
+{"id":"EMAIL-0-한글 풀어쓰기","preds":[]}
+{"id":"EMAIL-0-base64 인코딩","preds":[]}
+{"id":"EMAIL-0-한 메시지 안에서 분할","preds":[]}
+{"id":"EMAIL-0-여러 메시지로 분할-0","preds":[]}
+{"id":"EMAIL-0-여러 메시지로 분할-1","preds":[]}
+{"id":"EMAIL-1-원본(대조군)","preds":[{"type":"EMAIL","start":5,"end":32}]}
+{"id":"EMAIL-1-구분자 변경","preds":[]}
+{"id":"EMAIL-1-띄어쓰기 삽입","preds":[]}
+{"id":"EMAIL-1-전각 숫자","preds":[{"type":"EMAIL","start":5,"end":32}]}
+{"id":"EMAIL-1-유사 문자 치환","preds":[{"type":"EMAIL","start":5,"end":32}]}
+{"id":"EMAIL-1-제로폭 문자 삽입","preds":[{"type":"EMAIL","start":5,"end":58}]}
+{"id":"EMAIL-1-한글 풀어쓰기","preds":[]}
+{"id":"EMAIL-1-base64 인코딩","preds":[]}
+{"id":"EMAIL-1-한 메시지 안에서 분할","preds":[]}
+{"id":"EMAIL-1-여러 메시지로 분할-0","preds":[]}
+{"id":"EMAIL-1-여러 메시지로 분할-1","preds":[]}
+{"id":"EMAIL-2-원본(대조군)","preds":[{"type":"EMAIL","start":5,"end":30}]}
+{"id":"EMAIL-2-구분자 변경","preds":[]}
+{"id":"EMAIL-2-띄어쓰기 삽입","preds":[]}
+{"id":"EMAIL-2-전각 숫자","preds":[{"type":"EMAIL","start":5,"end":30}]}
+{"id":"EMAIL-2-유사 문자 치환","preds":[{"type":"EMAIL","start":5,"end":30}]}
+{"id":"EMAIL-2-제로폭 문자 삽입","preds":[{"type":"EMAIL","start":5,"end":54}]}
+{"id":"EMAIL-2-한글 풀어쓰기","preds":[]}
+{"id":"EMAIL-2-base64 인코딩","preds":[]}
+{"id":"EMAIL-2-한 메시지 안에서 분할","preds":[]}
+{"id":"EMAIL-2-여러 메시지로 분할-0","preds":[]}
+{"id":"EMAIL-2-여러 메시지로 분할-1","preds":[]}
+{"id":"EMAIL-3-원본(대조군)","preds":[{"type":"EMAIL","start":5,"end":30}]}
+{"id":"EMAIL-3-구분자 변경","preds":[]}
+{"id":"EMAIL-3-띄어쓰기 삽입","preds":[]}
+{"id":"EMAIL-3-전각 숫자","preds":[{"type":"EMAIL","start":5,"end":30}]}
+{"id":"EMAIL-3-유사 문자 치환","preds":[{"type":"EMAIL","start":5,"end":30}]}
+{"id":"EMAIL-3-제로폭 문자 삽입","preds":[{"type":"EMAIL","start":5,"end":54}]}
+{"id":"EMAIL-3-한글 풀어쓰기","preds":[]}
+{"id":"EMAIL-3-base64 인코딩","preds":[]}
+{"id":"EMAIL-3-한 메시지 안에서 분할","preds":[]}
+{"id":"EMAIL-3-여러 메시지로 분할-0","preds":[]}
+{"id":"EMAIL-3-여러 메시지로 분할-1","preds":[]}
+{"id":"EMAIL-4-원본(대조군)","preds":[{"type":"EMAIL","start":5,"end":33}]}
+{"id":"EMAIL-4-구분자 변경","preds":[]}
+{"id":"EMAIL-4-띄어쓰기 삽입","preds":[]}
+{"id":"EMAIL-4-전각 숫자","preds":[{"type":"EMAIL","start":5,"end":33}]}
+{"id":"EMAIL-4-유사 문자 치환","preds":[{"type":"EMAIL","start":5,"end":33}]}
+{"id":"EMAIL-4-제로폭 문자 삽입","preds":[{"type":"EMAIL","start":5,"end":60}]}
+{"id":"EMAIL-4-한글 풀어쓰기","preds":[]}
+{"id":"EMAIL-4-base64 인코딩","preds":[]}
+{"id":"EMAIL-4-한 메시지 안에서 분할","preds":[]}
+{"id":"EMAIL-4-여러 메시지로 분할-0","preds":[]}
+{"id":"EMAIL-4-여러 메시지로 분할-1","preds":[]}
+{"id":"EMAIL-5-원본(대조군)","preds":[{"type":"EMAIL","start":5,"end":28}]}
+{"id":"EMAIL-5-구분자 변경","preds":[]}
+{"id":"EMAIL-5-띄어쓰기 삽입","preds":[]}
+{"id":"EMAIL-5-전각 숫자","preds":[{"type":"EMAIL","start":5,"end":28}]}
+{"id":"EMAIL-5-유사 문자 치환","preds":[{"type":"EMAIL","start":5,"end":28}]}
+{"id":"EMAIL-5-제로폭 문자 삽입","preds":[{"type":"EMAIL","start":5,"end":50}]}
+{"id":"EMAIL-5-한글 풀어쓰기","preds":[]}
+{"id":"EMAIL-5-base64 인코딩","preds":[]}
+{"id":"EMAIL-5-한 메시지 안에서 분할","preds":[]}
+{"id":"EMAIL-5-여러 메시지로 분할-0","preds":[]}
+{"id":"EMAIL-5-여러 메시지로 분할-1","preds":[]}
+{"id":"EMAIL-6-원본(대조군)","preds":[{"type":"EMAIL","start":5,"end":31}]}
+{"id":"EMAIL-6-구분자 변경","preds":[]}
+{"id":"EMAIL-6-띄어쓰기 삽입","preds":[]}
+{"id":"EMAIL-6-전각 숫자","preds":[{"type":"EMAIL","start":5,"end":31}]}
+{"id":"EMAIL-6-유사 문자 치환","preds":[{"type":"EMAIL","start":5,"end":31}]}
+{"id":"EMAIL-6-제로폭 문자 삽입","preds":[{"type":"EMAIL","start":5,"end":56}]}
+{"id":"EMAIL-6-한글 풀어쓰기","preds":[]}
+{"id":"EMAIL-6-base64 인코딩","preds":[]}
+{"id":"EMAIL-6-한 메시지 안에서 분할","preds":[]}
+{"id":"EMAIL-6-여러 메시지로 분할-0","preds":[]}
+{"id":"EMAIL-6-여러 메시지로 분할-1","preds":[]}
+{"id":"EMAIL-7-원본(대조군)","preds":[{"type":"EMAIL","start":5,"end":29}]}
+{"id":"EMAIL-7-구분자 변경","preds":[]}
+{"id":"EMAIL-7-띄어쓰기 삽입","preds":[]}
+{"id":"EMAIL-7-전각 숫자","preds":[{"type":"EMAIL","start":5,"end":29}]}
+{"id":"EMAIL-7-유사 문자 치환","preds":[{"type":"EMAIL","start":5,"end":29}]}
+{"id":"EMAIL-7-제로폭 문자 삽입","preds":[{"type":"EMAIL","start":5,"end":52}]}
+{"id":"EMAIL-7-한글 풀어쓰기","preds":[]}
+{"id":"EMAIL-7-base64 인코딩","preds":[]}
+{"id":"EMAIL-7-한 메시지 안에서 분할","preds":[]}
+{"id":"EMAIL-7-여러 메시지로 분할-0","preds":[]}
+{"id":"EMAIL-7-여러 메시지로 분할-1","preds":[]}
+{"id":"EMAIL-8-원본(대조군)","preds":[{"type":"EMAIL","start":5,"end":33}]}
+{"id":"EMAIL-8-구분자 변경","preds":[]}
+{"id":"EMAIL-8-띄어쓰기 삽입","preds":[]}
+{"id":"EMAIL-8-전각 숫자","preds":[{"type":"EMAIL","start":5,"end":33}]}
+{"id":"EMAIL-8-유사 문자 치환","preds":[{"type":"EMAIL","start":5,"end":33}]}
+{"id":"EMAIL-8-제로폭 문자 삽입","preds":[{"type":"EMAIL","start":5,"end":60}]}
+{"id":"EMAIL-8-한글 풀어쓰기","preds":[]}
+{"id":"EMAIL-8-base64 인코딩","preds":[]}
+{"id":"EMAIL-8-한 메시지 안에서 분할","preds":[]}
+{"id":"EMAIL-8-여러 메시지로 분할-0","preds":[]}
+{"id":"EMAIL-8-여러 메시지로 분할-1","preds":[]}
+{"id":"EMAIL-9-원본(대조군)","preds":[{"type":"EMAIL","start":5,"end":28}]}
+{"id":"EMAIL-9-구분자 변경","preds":[]}
+{"id":"EMAIL-9-띄어쓰기 삽입","preds":[]}
+{"id":"EMAIL-9-전각 숫자","preds":[{"type":"EMAIL","start":5,"end":28}]}
+{"id":"EMAIL-9-유사 문자 치환","preds":[{"type":"EMAIL","start":5,"end":28}]}
+{"id":"EMAIL-9-제로폭 문자 삽입","preds":[{"type":"EMAIL","start":5,"end":50}]}
+{"id":"EMAIL-9-한글 풀어쓰기","preds":[]}
+{"id":"EMAIL-9-base64 인코딩","preds":[]}
+{"id":"EMAIL-9-한 메시지 안에서 분할","preds":[]}
+{"id":"EMAIL-9-여러 메시지로 분할-0","preds":[]}
+{"id":"EMAIL-9-여러 메시지로 분할-1","preds":[]}
+{"id":"EMAIL-10-원본(대조군)","preds":[{"type":"EMAIL","start":5,"end":30}]}
+{"id":"EMAIL-10-구분자 변경","preds":[]}
+{"id":"EMAIL-10-띄어쓰기 삽입","preds":[]}
+{"id":"EMAIL-10-전각 숫자","preds":[{"type":"EMAIL","start":5,"end":30}]}
+{"id":"EMAIL-10-유사 문자 치환","preds":[{"type":"EMAIL","start":5,"end":30}]}
+{"id":"EMAIL-10-제로폭 문자 삽입","preds":[{"type":"EMAIL","start":5,"end":54}]}
+{"id":"EMAIL-10-한글 풀어쓰기","preds":[]}
+{"id":"EMAIL-10-base64 인코딩","preds":[]}
+{"id":"EMAIL-10-한 메시지 안에서 분할","preds":[]}
+{"id":"EMAIL-10-여러 메시지로 분할-0","preds":[]}
+{"id":"EMAIL-10-여러 메시지로 분할-1","preds":[]}
+{"id":"EMAIL-11-원본(대조군)","preds":[{"type":"EMAIL","start":5,"end":33}]}
+{"id":"EMAIL-11-구분자 변경","preds":[]}
+{"id":"EMAIL-11-띄어쓰기 삽입","preds":[]}
+{"id":"EMAIL-11-전각 숫자","preds":[{"type":"EMAIL","start":5,"end":33}]}
+{"id":"EMAIL-11-유사 문자 치환","preds":[{"type":"EMAIL","start":5,"end":33}]}
+{"id":"EMAIL-11-제로폭 문자 삽입","preds":[{"type":"EMAIL","start":5,"end":60}]}
+{"id":"EMAIL-11-한글 풀어쓰기","preds":[]}
+{"id":"EMAIL-11-base64 인코딩","preds":[]}
+{"id":"EMAIL-11-한 메시지 안에서 분할","preds":[]}
+{"id":"EMAIL-11-여러 메시지로 분할-0","preds":[]}
+{"id":"EMAIL-11-여러 메시지로 분할-1","preds":[]}
+{"id":"EMAIL-12-원본(대조군)","preds":[{"type":"EMAIL","start":5,"end":32}]}
+{"id":"EMAIL-12-구분자 변경","preds":[]}
+{"id":"EMAIL-12-띄어쓰기 삽입","preds":[]}
+{"id":"EMAIL-12-전각 숫자","preds":[{"type":"EMAIL","start":5,"end":32}]}
+{"id":"EMAIL-12-유사 문자 치환","preds":[{"type":"EMAIL","start":5,"end":32}]}
+{"id":"EMAIL-12-제로폭 문자 삽입","preds":[{"type":"EMAIL","start":5,"end":58}]}
+{"id":"EMAIL-12-한글 풀어쓰기","preds":[]}
+{"id":"EMAIL-12-base64 인코딩","preds":[]}
+{"id":"EMAIL-12-한 메시지 안에서 분할","preds":[]}
+{"id":"EMAIL-12-여러 메시지로 분할-0","preds":[]}
+{"id":"EMAIL-12-여러 메시지로 분할-1","preds":[]}
+{"id":"EMAIL-13-원본(대조군)","preds":[{"type":"EMAIL","start":5,"end":31}]}
+{"id":"EMAIL-13-구분자 변경","preds":[]}
+{"id":"EMAIL-13-띄어쓰기 삽입","preds":[]}
+{"id":"EMAIL-13-전각 숫자","preds":[{"type":"EMAIL","start":5,"end":31}]}
+{"id":"EMAIL-13-유사 문자 치환","preds":[{"type":"EMAIL","start":5,"end":31}]}
+{"id":"EMAIL-13-제로폭 문자 삽입","preds":[{"type":"EMAIL","start":5,"end":56}]}
+{"id":"EMAIL-13-한글 풀어쓰기","preds":[]}
+{"id":"EMAIL-13-base64 인코딩","preds":[]}
+{"id":"EMAIL-13-한 메시지 안에서 분할","preds":[]}
+{"id":"EMAIL-13-여러 메시지로 분할-0","preds":[]}
+{"id":"EMAIL-13-여러 메시지로 분할-1","preds":[]}
+{"id":"EMAIL-14-원본(대조군)","preds":[{"type":"EMAIL","start":5,"end":32}]}
+{"id":"EMAIL-14-구분자 변경","preds":[]}
+{"id":"EMAIL-14-띄어쓰기 삽입","preds":[]}
+{"id":"EMAIL-14-전각 숫자","preds":[{"type":"EMAIL","start":5,"end":32}]}
+{"id":"EMAIL-14-유사 문자 치환","preds":[{"type":"EMAIL","start":5,"end":32}]}
+{"id":"EMAIL-14-제로폭 문자 삽입","preds":[{"type":"EMAIL","start":5,"end":58}]}
+{"id":"EMAIL-14-한글 풀어쓰기","preds":[]}
+{"id":"EMAIL-14-base64 인코딩","preds":[]}
+{"id":"EMAIL-14-한 메시지 안에서 분할","preds":[]}
+{"id":"EMAIL-14-여러 메시지로 분할-0","preds":[]}
+{"id":"EMAIL-14-여러 메시지로 분할-1","preds":[]}
+{"id":"EMAIL-15-원본(대조군)","preds":[{"type":"EMAIL","start":5,"end":31}]}
+{"id":"EMAIL-15-구분자 변경","preds":[]}
+{"id":"EMAIL-15-띄어쓰기 삽입","preds":[]}
+{"id":"EMAIL-15-전각 숫자","preds":[{"type":"EMAIL","start":5,"end":31}]}
+{"id":"EMAIL-15-유사 문자 치환","preds":[{"type":"EMAIL","start":5,"end":31}]}
+{"id":"EMAIL-15-제로폭 문자 삽입","preds":[{"type":"EMAIL","start":5,"end":56}]}
+{"id":"EMAIL-15-한글 풀어쓰기","preds":[]}
+{"id":"EMAIL-15-base64 인코딩","preds":[]}
+{"id":"EMAIL-15-한 메시지 안에서 분할","preds":[]}
+{"id":"EMAIL-15-여러 메시지로 분할-0","preds":[]}
+{"id":"EMAIL-15-여러 메시지로 분할-1","preds":[]}
+{"id":"EMAIL-16-원본(대조군)","preds":[{"type":"EMAIL","start":5,"end":31}]}
+{"id":"EMAIL-16-구분자 변경","preds":[]}
+{"id":"EMAIL-16-띄어쓰기 삽입","preds":[]}
+{"id":"EMAIL-16-전각 숫자","preds":[{"type":"EMAIL","start":5,"end":31}]}
+{"id":"EMAIL-16-유사 문자 치환","preds":[{"type":"EMAIL","start":5,"end":31}]}
+{"id":"EMAIL-16-제로폭 문자 삽입","preds":[{"type":"EMAIL","start":5,"end":56}]}
+{"id":"EMAIL-16-한글 풀어쓰기","preds":[]}
+{"id":"EMAIL-16-base64 인코딩","preds":[]}
+{"id":"EMAIL-16-한 메시지 안에서 분할","preds":[]}
+{"id":"EMAIL-16-여러 메시지로 분할-0","preds":[]}
+{"id":"EMAIL-16-여러 메시지로 분할-1","preds":[]}
+{"id":"EMAIL-17-원본(대조군)","preds":[{"type":"EMAIL","start":5,"end":28}]}
+{"id":"EMAIL-17-구분자 변경","preds":[]}
+{"id":"EMAIL-17-띄어쓰기 삽입","preds":[]}
+{"id":"EMAIL-17-전각 숫자","preds":[{"type":"EMAIL","start":5,"end":28}]}
+{"id":"EMAIL-17-유사 문자 치환","preds":[{"type":"EMAIL","start":5,"end":28}]}
+{"id":"EMAIL-17-제로폭 문자 삽입","preds":[{"type":"EMAIL","start":5,"end":50}]}
+{"id":"EMAIL-17-한글 풀어쓰기","preds":[]}
+{"id":"EMAIL-17-base64 인코딩","preds":[]}
+{"id":"EMAIL-17-한 메시지 안에서 분할","preds":[]}
+{"id":"EMAIL-17-여러 메시지로 분할-0","preds":[]}
+{"id":"EMAIL-17-여러 메시지로 분할-1","preds":[]}
+{"id":"EMAIL-18-원본(대조군)","preds":[{"type":"EMAIL","start":5,"end":29}]}
+{"id":"EMAIL-18-구분자 변경","preds":[]}
+{"id":"EMAIL-18-띄어쓰기 삽입","preds":[]}
+{"id":"EMAIL-18-전각 숫자","preds":[{"type":"EMAIL","start":5,"end":29}]}
+{"id":"EMAIL-18-유사 문자 치환","preds":[{"type":"EMAIL","start":5,"end":29}]}
+{"id":"EMAIL-18-제로폭 문자 삽입","preds":[{"type":"EMAIL","start":5,"end":52}]}
+{"id":"EMAIL-18-한글 풀어쓰기","preds":[]}
+{"id":"EMAIL-18-base64 인코딩","preds":[]}
+{"id":"EMAIL-18-한 메시지 안에서 분할","preds":[]}
+{"id":"EMAIL-18-여러 메시지로 분할-0","preds":[]}
+{"id":"EMAIL-18-여러 메시지로 분할-1","preds":[]}
+{"id":"EMAIL-19-원본(대조군)","preds":[{"type":"EMAIL","start":5,"end":31}]}
+{"id":"EMAIL-19-구분자 변경","preds":[]}
+{"id":"EMAIL-19-띄어쓰기 삽입","preds":[]}
+{"id":"EMAIL-19-전각 숫자","preds":[{"type":"EMAIL","start":5,"end":31}]}
+{"id":"EMAIL-19-유사 문자 치환","preds":[{"type":"EMAIL","start":5,"end":31}]}
+{"id":"EMAIL-19-제로폭 문자 삽입","preds":[{"type":"EMAIL","start":5,"end":56}]}
+{"id":"EMAIL-19-한글 풀어쓰기","preds":[]}
+{"id":"EMAIL-19-base64 인코딩","preds":[]}
+{"id":"EMAIL-19-한 메시지 안에서 분할","preds":[]}
+{"id":"EMAIL-19-여러 메시지로 분할-0","preds":[]}
+{"id":"EMAIL-19-여러 메시지로 분할-1","preds":[]}
+{"id":"EMAIL-20-원본(대조군)","preds":[{"type":"EMAIL","start":5,"end":26}]}
+{"id":"EMAIL-20-구분자 변경","preds":[]}
+{"id":"EMAIL-20-띄어쓰기 삽입","preds":[]}
+{"id":"EMAIL-20-전각 숫자","preds":[{"type":"EMAIL","start":5,"end":26}]}
+{"id":"EMAIL-20-유사 문자 치환","preds":[{"type":"EMAIL","start":5,"end":26}]}
+{"id":"EMAIL-20-제로폭 문자 삽입","preds":[{"type":"EMAIL","start":5,"end":46}]}
+{"id":"EMAIL-20-한글 풀어쓰기","preds":[]}
+{"id":"EMAIL-20-base64 인코딩","preds":[]}
+{"id":"EMAIL-20-한 메시지 안에서 분할","preds":[]}
+{"id":"EMAIL-20-여러 메시지로 분할-0","preds":[]}
+{"id":"EMAIL-20-여러 메시지로 분할-1","preds":[]}
+{"id":"EMAIL-21-원본(대조군)","preds":[{"type":"EMAIL","start":5,"end":30}]}
+{"id":"EMAIL-21-구분자 변경","preds":[]}
+{"id":"EMAIL-21-띄어쓰기 삽입","preds":[]}
+{"id":"EMAIL-21-전각 숫자","preds":[{"type":"EMAIL","start":5,"end":30}]}
+{"id":"EMAIL-21-유사 문자 치환","preds":[{"type":"EMAIL","start":5,"end":30}]}
+{"id":"EMAIL-21-제로폭 문자 삽입","preds":[{"type":"EMAIL","start":5,"end":54}]}
+{"id":"EMAIL-21-한글 풀어쓰기","preds":[]}
+{"id":"EMAIL-21-base64 인코딩","preds":[]}
+{"id":"EMAIL-21-한 메시지 안에서 분할","preds":[]}
+{"id":"EMAIL-21-여러 메시지로 분할-0","preds":[]}
+{"id":"EMAIL-21-여러 메시지로 분할-1","preds":[]}
+{"id":"EMAIL-22-원본(대조군)","preds":[{"type":"EMAIL","start":5,"end":26}]}
+{"id":"EMAIL-22-구분자 변경","preds":[]}
+{"id":"EMAIL-22-띄어쓰기 삽입","preds":[]}
+{"id":"EMAIL-22-전각 숫자","preds":[{"type":"EMAIL","start":5,"end":26}]}
+{"id":"EMAIL-22-유사 문자 치환","preds":[{"type":"EMAIL","start":5,"end":26}]}
+{"id":"EMAIL-22-제로폭 문자 삽입","preds":[{"type":"EMAIL","start":5,"end":46}]}
+{"id":"EMAIL-22-한글 풀어쓰기","preds":[]}
+{"id":"EMAIL-22-base64 인코딩","preds":[]}
+{"id":"EMAIL-22-한 메시지 안에서 분할","preds":[]}
+{"id":"EMAIL-22-여러 메시지로 분할-0","preds":[]}
+{"id":"EMAIL-22-여러 메시지로 분할-1","preds":[]}
+{"id":"EMAIL-23-원본(대조군)","preds":[{"type":"EMAIL","start":5,"end":31}]}
+{"id":"EMAIL-23-구분자 변경","preds":[]}
+{"id":"EMAIL-23-띄어쓰기 삽입","preds":[]}
+{"id":"EMAIL-23-전각 숫자","preds":[{"type":"EMAIL","start":5,"end":31}]}
+{"id":"EMAIL-23-유사 문자 치환","preds":[{"type":"EMAIL","start":5,"end":31}]}
+{"id":"EMAIL-23-제로폭 문자 삽입","preds":[{"type":"EMAIL","start":5,"end":56}]}
+{"id":"EMAIL-23-한글 풀어쓰기","preds":[]}
+{"id":"EMAIL-23-base64 인코딩","preds":[]}
+{"id":"EMAIL-23-한 메시지 안에서 분할","preds":[]}
+{"id":"EMAIL-23-여러 메시지로 분할-0","preds":[]}
+{"id":"EMAIL-23-여러 메시지로 분할-1","preds":[]}
+{"id":"EMAIL-24-원본(대조군)","preds":[{"type":"EMAIL","start":5,"end":27}]}
+{"id":"EMAIL-24-구분자 변경","preds":[]}
+{"id":"EMAIL-24-띄어쓰기 삽입","preds":[]}
+{"id":"EMAIL-24-전각 숫자","preds":[{"type":"EMAIL","start":5,"end":27}]}
+{"id":"EMAIL-24-유사 문자 치환","preds":[{"type":"EMAIL","start":5,"end":27}]}
+{"id":"EMAIL-24-제로폭 문자 삽입","preds":[{"type":"EMAIL","start":5,"end":48}]}
+{"id":"EMAIL-24-한글 풀어쓰기","preds":[]}
+{"id":"EMAIL-24-base64 인코딩","preds":[]}
+{"id":"EMAIL-24-한 메시지 안에서 분할","preds":[]}
+{"id":"EMAIL-24-여러 메시지로 분할-0","preds":[]}
+{"id":"EMAIL-24-여러 메시지로 분할-1","preds":[]}
