@@ -80,6 +80,8 @@ jobs:
       - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # 액션 기본값(8.24.3)은 .gitleaks.toml의 [[allowlists]] 문법을 모른다 → 로컬에서 검증한 버전으로 고정
+          GITLEAKS_VERSION: 8.30.1
 
   # ─── 워크플로 자체 (스크립트 인젝션, 과한 토큰 권한, 고정 안 된 액션, 자격증명 유지) ───
   zizmor:

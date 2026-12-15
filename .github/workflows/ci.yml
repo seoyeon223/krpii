@@ -52,7 +52,12 @@ jobs:
         run: |
           for t in detect mask_roundtrip; do
             mkdir -p corpus/$t && cp seeds/* corpus/$t/
-            cargo fuzz run $t corpus/$t -- -max_total_time=60 -max_len=512
+            if ! cargo fuzz run $t corpus/$t -- -max_total_time=60 -max_len=512 > fuzz-$t.log 2>&1; then
+              # 실패 원인을 주석(annotation)으로 남긴다 — 로그 없이 PR 화면에서 바로 보이게
+              grep -vE '^#[0-9]+' fuzz-$t.log | tail -25 | sed "s/^/::error title=fuzz $t::/"
+              exit 1
+            fi
+            grep -E '^Done' fuzz-$t.log
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()

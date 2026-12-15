@@ -27,3 +27,5 @@ target-version = "py311"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# `pytest`로 실행해도 app 패키지를 찾도록 (python -m pytest 없이)
+pythonpath = ["."]
