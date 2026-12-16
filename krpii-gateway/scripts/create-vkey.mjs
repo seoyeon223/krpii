@@ -3,7 +3,7 @@
  * 가상키 발급 — 실제 LLM 키를 봉투 암호화해서 KEYS_KV에 넣을 JSON을 만든다.
  *
  *   KRPII_MASTER_KEY=<wrangler secret에 넣은 값> REAL_KEY=sk-... \
- *     node scripts/create-vkey.mjs --upstream openai --user me > vkey.json
+ *     node scripts/create-vkey.mjs --upstream openai --user me [--daily-budget-usd 5] > vkey.json
  *   npx wrangler kv key put --binding=KEYS_KV "vkey:$(node -p "require('./vkey.json').id")" "$(cat vkey.json)" --remote
  *   rm vkey.json
  *
@@ -32,7 +32,15 @@ export async function encryptEnvelope(plaintext, masterKeyB64) {
   return out.toString('base64');
 }
 
-export async function createVirtualKey({ realKey, masterKey, upstream, userId, mode = 'fast' }) {
+/** USD → microcent (1 USD = 100 cent = 100,000,000 microcent). 빈 값이면 null(무제한) */
+export function usdToMicrocents(usd) {
+  if (usd === undefined || usd === null || usd === '') return null;
+  const n = Number(usd);
+  if (!Number.isFinite(n) || n < 0) throw new Error('--daily-budget-usd 는 0 이상의 숫자');
+  return Math.round(n * 100_000_000);
+}
+
+export async function createVirtualKey({ realKey, masterKey, upstream, userId, mode = 'fast', dailyBudgetMicrocents = null }) {
   const id = `kp_${crypto.randomUUID().replace(/-/g, '')}`;
   return {
     id,
@@ -41,7 +49,7 @@ export async function createVirtualKey({ realKey, masterKey, upstream, userId, m
     encrypted_real_key: await encryptEnvelope(realKey, masterKey),
     detection_mode: mode,
     block_on_pii: false,
-    daily_budget_microcents: null,
+    daily_budget_microcents: dailyBudgetMicrocents,
     status: 'active',
   };
 }
@@ -52,6 +60,7 @@ if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith
       upstream: { type: 'string', default: 'openai' },
       user: { type: 'string', default: 'default-user' },
       mode: { type: 'string', default: 'fast' },
+      'daily-budget-usd': { type: 'string' },
     },
   });
   const { KRPII_MASTER_KEY, REAL_KEY } = process.env;
@@ -65,6 +74,7 @@ if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith
   }
   const vk = await createVirtualKey({
     realKey: REAL_KEY, masterKey: KRPII_MASTER_KEY, upstream: values.upstream, userId: values.user, mode: values.mode,
+    dailyBudgetMicrocents: usdToMicrocents(values['daily-budget-usd']),
   });
   process.stdout.write(JSON.stringify(vk) + '\n');
 }

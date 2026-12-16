@@ -149,12 +149,12 @@ Cloudflare 배포, 가상키 발급, NER 서버 연결은 [SETUP.md](./SETUP.md)
 
 ```bash
 cd krpii-detect  && cargo test           # 39 unit + 10 속성(proptest) + 2 doctest
-cd krpii-gateway && npm test             # 37 + 6 속성(fast-check)
+cd krpii-gateway && npm test             # 52 + 6 속성(fast-check)
 cd krpii-ner     && pytest tests/        # 13
 cd krpii-detect/fuzz && cargo +nightly fuzz run mask_roundtrip seeds   # 퍼징 (nightly)
 ```
 
-속성 테스트와 퍼징으로 결함 4건을 찾았고, 그중 2건은 PII 누출이었습니다 ([SECURITY.md 점검 3](./SECURITY.md#점검-3-퍼징--속성-테스트로-찾은-결함)). 도구 호출 경로 점검은 [점검 4](./SECURITY.md#점검-4-도구-호출-경로-tool_result--tool_use--그-밖의-필드).
+속성 테스트와 퍼징으로 결함 4건을 찾았고, 그중 2건은 PII 누출이었습니다 ([SECURITY.md 점검 3](./SECURITY.md#점검-3-퍼징--속성-테스트로-찾은-결함)). 도구 호출 경로 점검은 [점검 4](./SECURITY.md#점검-4-도구-호출-경로-tool_result--tool_use--그-밖의-필드), 데모 rate limit·스트림 형식·일일 예산은 [점검 6](./SECURITY.md#점검-6-남용-방지--스트림-형식-남은-결함-3건).
 
 ## 알려진 한계
 

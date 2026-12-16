@@ -15,7 +15,7 @@ export class MemoryKV {
     if (v === undefined) return null;
     return type === 'json' ? JSON.parse(v) : v;
   }
-  async put(key: string, value: string) {
+  async put(key: string, value: string, _opts?: unknown) {
     this.store.set(key, value);
   }
   async delete(key: string) {
@@ -25,7 +25,11 @@ export class MemoryKV {
 
 export async function makeEnv(
   extra: Array<[string, string, 'openai' | 'anthropic']> = [],
-  opts: { block_on_pii?: boolean } = {},
+  opts: {
+    block_on_pii?: boolean;
+    daily_budget_microcents?: number | null;
+    demoLimiter?: { limit(o: { key: string }): Promise<{ success: boolean }> };
+  } = {},
 ): Promise<Env> {
   const master = b64(crypto.getRandomValues(new Uint8Array(32)));
   const keys = new MemoryKV();
@@ -42,7 +46,7 @@ export async function makeEnv(
       encrypted_real_key: await encryptEnvelope(`sk-real-${user}`, master),
       detection_mode: 'fast',
       block_on_pii: opts.block_on_pii ?? false,
-      daily_budget_microcents: null,
+      daily_budget_microcents: opts.daily_budget_microcents ?? null,
       status: 'active',
     };
     await keys.put(`vkey:${vk}`, JSON.stringify(meta));
@@ -54,6 +58,7 @@ export async function makeEnv(
     KEYS_KV: keys as unknown as KVNamespace,
     AUDIT_DB: noopDb as unknown as D1Database,
     RATE_LIMITER: { limit: async () => ({ success: true }) },
+    DEMO_RATE_LIMITER: opts.demoLimiter ?? { limit: async () => ({ success: true }) },
     KRPII_VERSION: 'test',
     NER_SERVICE_URL: 'http://ner.invalid',
     DEFAULT_DETECTION_MODE: 'fast',

@@ -8,11 +8,15 @@ export interface Env {
   KEYS_KV: KVNamespace;
   // D1
   AUDIT_DB: D1Database;
-  // Rate limit
+  // Rate limit — 가상키 단위
   RATE_LIMITER: RateLimit;
+  // Rate limit — 공개 데모(/demo/detect), 클라이언트 IP 단위
+  DEMO_RATE_LIMITER: RateLimit;
   // vars
   KRPII_VERSION: string;
   NER_SERVICE_URL?: string;
+  /** 일일 예산용 모델 가격표 (JSON, lib/budget.ts 참고). 없으면 비싼 기본 단가 */
+  KRPII_PRICING?: string;
   // secrets
   KRPII_MASTER_KEY: string;
   NER_API_KEY: string;
@@ -50,6 +54,7 @@ export interface VirtualKey {
   encrypted_real_key: string;   // 봉투 암호화된 진짜 키
   detection_mode: 'fast' | 'balanced' | 'thorough';
   block_on_pii: boolean;
+  /** 하루(KST) 사용 한도. 1 microcent = 1/1,000,000 cent. null = 무제한 (lib/budget.ts) */
   daily_budget_microcents: number | null;
   status: 'active' | 'suspended' | 'revoked';
 }

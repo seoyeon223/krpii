@@ -278,6 +278,23 @@ CI 보안 스캔을 붙이기 전에 로컬에서 먼저 돌려 본 결과다 (2
 
 매주 다시 돌리는 이유: 코드가 그대로여도 새 취약점은 공개된다. 이번에 찾은 `serde_json` 권고는 열흘 전(2026-12-06)에 공개된 것이다.
 
+## 점검 6: 남용 방지 · 스트림 형식 (남은 결함 3건)
+
+점검 1~5를 마치고 남겨 둔 작은 결함 3건이다. 셋 다 "설정값이나 엔드포인트는 있는데 실제로는 동작하지 않는" 종류였다.
+
+| 결함 | 영향 | 조치 | 테스트 |
+|---|---|---|---|
+| **공개 데모 키에 제한 없음.** `/demo/detect`의 `X-Demo-Key`는 README에 적힌 공개 값이라 인증 역할을 못 한다. 요청 횟수 제한이 가상키 단위(`RATE_LIMITER`)에만 있어서 데모 경로는 무제한이었고, 본문은 다 읽고 파싱한 뒤에야 50,000자 제한을 봤다 | 누구나 큰 본문을 계속 보내 Worker CPU 시간(비용)과 가용성을 소모. LLM 호출·실제 키는 없어서 키 유출·과금은 해당 없음 | 클라이언트 IP(`CF-Connecting-IP`) 단위 `DEMO_RATE_LIMITER` (10회/분). 본문은 파싱 전에 256KB로 자름 (`Content-Length`를 믿지 않고 실제 바이트도 확인) | IP별 카운트·429, 키가 틀리면 카운트도 안 씀, 413 2건 |
+| **Anthropic 스트림 강등 형식 오류.** PII가 있으면 스트리밍을 끄고 받은 뒤 SSE로 다시 보내는데, 완성된 메시지를 `message_start` 하나에 넣고 `message_stop`으로 끝냈다 | Anthropic SDK는 `message_start`의 content를 버리고 `content_block_*` 이벤트만 누적한다. **PII가 든 요청일수록 클라이언트가 빈 응답을 받았다** (도구 호출도 사라짐) | 실제 스트림 순서로 재구성: `message_start`(빈 content) → 블록마다 `content_block_start`/`delta`/`stop` (`text_delta`, `input_json_delta`, `thinking_delta`·`signature_delta`) → `message_delta`(stop_reason, usage) → `message_stop` (`lib/sse.ts`) | SDK 누적 방식을 그대로 구현한 테스트로 원래 응답(text·tool_use·thinking)과 같은지 비교 |
+| **일일 예산 미집행.** 가상키에 `daily_budget_microcents` 필드가 있었지만 읽는 코드가 없었고, 감사 로그의 비용도 늘 `null`이었다 | 가상키가 도용되면(T6) 비용 상한이 rate limit(60회/분)뿐 | 응답 usage로 비용을 추정해 KV에 하루(KST) 단위로 누적, 한도 이상이면 **업스트림 호출 전에** 429 `budget_exceeded`. 패스스루 스트림도 바이트는 그대로 넘기면서 usage만 읽어 반영(OpenAI는 예산이 있는 키에만 `stream_options.include_usage`를 켬). 감사 로그 `cost_microcents`도 채움 (`lib/budget.ts`) | 누적·한도 차단·업스트림 미호출, 키별 분리, 스트림 2종, 예산 없는 키는 기록·본문 변경 없음 |
+
+**예산의 한계 (그대로 남은 것):**
+- 소프트 한도다. 진행 중인 요청은 끝까지 처리하므로 마지막 요청만큼 넘을 수 있다. KV는 원자적 증가가 없어서 동시에 끝난 요청끼리 합산이 일부 빠질 수 있다. 정확한 한도가 필요하면 Durable Object로 바꿔야 한다.
+- 비용은 **추정치**다. 가격표(`KRPII_PRICING`)를 넣지 않으면 모든 모델을 비싼 기본 단가(입력 $15, 출력 $75 / 100만 토큰)로 계산한다. 과대 추정이면 예산이 일찍 닫힐 뿐이라 안전한 쪽으로 틀리게 했다.
+- 업스트림 오류 응답과 usage가 없는 스트림은 비용 0으로 본다.
+
+검증: 수정을 되돌리면(예산 확인·데모 rate limit 제거) 해당 테스트가 실패하는 것을 확인했다.
+
 ---
 
 ## 위협 시나리오
@@ -315,8 +332,8 @@ CI 보안 스캔을 붙이기 전에 로컬에서 먼저 돌려 본 결과다 (2
 
 #### T6: 가상키 도용
 - **영향**: 도용자가 피해자 비용으로 LLM 호출
-- **대응**: 가상키 단위 rate limit (`RATE_LIMITER`, 60회/분). `daily_budget_microcents` 필드는 있지만 **아직 집행하지 않음**. IP 허용 목록 없음
-- **잔여 위험**: 중간
+- **대응**: 가상키 단위 rate limit (`RATE_LIMITER`, 60회/분), 일일 예산 `daily_budget_microcents` (점검 6, 소프트 한도·추정 비용). IP 허용 목록 없음
+- **잔여 위험**: 중간 (예산을 설정한 키는 낮음)
 
 #### T7: 감사 로그 변조·삭제
 - **영향**: 사고 시 증빙 불가
@@ -347,6 +364,7 @@ CI 보안 스캔을 붙이기 전에 로컬에서 먼저 돌려 본 결과다 (2
 - [ ] `wrangler.toml`의 KV/D1 ID가 본인 계정 것인지 확인
 - [ ] 텍스트가 해외로 나가면 안 되면 `fast` 모드만 사용, 또는 NER을 국내 리전에 자체 호스팅
 - [ ] 감사 로그 보관 기간을 정하고 삭제 작업을 설정
+- [ ] 가상키마다 일일 예산 설정 (`create-vkey.mjs --daily-budget-usd`), `KRPII_PRICING`에 쓰는 모델 가격 입력
 - [ ] 의료·금융 데이터라면 `block_on_pii=true`부터 시작해 자체 데이터로 정확도 검증
 - [ ] 저장소 Settings → Code security에서 Dependabot alerts·security updates, secret scanning, push protection 활성화
 - [ ] Security 워크플로(매주)가 실패하면 그 주 안에 처리

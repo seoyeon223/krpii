@@ -7,6 +7,8 @@
  *
  * 인증:
  *   X-Demo-Key: krpii-demo-2026  (간단한 보호, 무료 데모용)
+ *   키가 공개돼 있으므로 실제 보호는 IP 단위 rate limit(DEMO_RATE_LIMITER)과 본문 크기 제한이다.
+ *   업스트림 LLM을 부르지 않고 키도 쓰지 않으므로, 막는 대상은 CPU 소모(비용·가용성)다.
  *
  * 요청:
  *   POST /demo/detect
@@ -34,6 +36,14 @@ export const echoRouter = new Hono<{ Bindings: Env }>();
 
 // 데모 키 — 무료 시연용
 const DEMO_KEY = 'krpii-demo-2026';
+const MAX_TEXT_CHARS = 50_000;
+// UTF-8 한글 1자 = 3바이트, JSON 이스케이프 여유분 포함
+const MAX_BODY_BYTES = 256 * 1024;
+
+/** Cloudflare가 넣어 주는 실제 클라이언트 IP. 없으면(로컬 등) 하나의 버킷으로 묶는다 */
+function clientIp(c: { req: { header(name: string): string | undefined } }): string {
+  return c.req.header('cf-connecting-ip') ?? 'unknown';
+}
 
 echoRouter.post('/detect', async (c) => {
   // 간단한 데모 인증
@@ -50,10 +60,35 @@ echoRouter.post('/detect', async (c) => {
     );
   }
 
+  // IP 단위 rate limit — 공개 키라서 키 단위 제한은 의미가 없다
+  const rl = await c.env.DEMO_RATE_LIMITER.limit({ key: `demo:${clientIp(c)}` });
+  if (!rl.success) {
+    return c.json(
+      { error: { type: 'rate_limit_error', message: '요청이 너무 많습니다. 잠시 후 다시 시도하세요.' } },
+      429,
+    );
+  }
+
+  // 본문 크기 — 파싱(메모리·CPU)하기 전에 거른다
+  const declared = Number(c.req.header('content-length') ?? '');
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+    return c.json(
+      { error: { type: 'invalid_request', message: '본문이 너무 큽니다 (최대 256KB)' } },
+      413,
+    );
+  }
+  const raw = await c.req.text();
+  if (new TextEncoder().encode(raw).length > MAX_BODY_BYTES) {
+    return c.json(
+      { error: { type: 'invalid_request', message: '본문이 너무 큽니다 (최대 256KB)' } },
+      413,
+    );
+  }
+
   // 요청 본문 파싱
   let body: { text?: string };
   try {
-    body = await c.req.json();
+    body = JSON.parse(raw);
   } catch {
     return c.json(
       { error: { type: 'invalid_request', message: 'JSON 본문 파싱 실패' } },
@@ -69,7 +104,7 @@ echoRouter.post('/detect', async (c) => {
     );
   }
 
-  if (text.length > 50_000) {
+  if (text.length > MAX_TEXT_CHARS) {
     return c.json(
       { error: { type: 'invalid_request', message: '텍스트가 너무 깁니다 (최대 50,000자)' } },
       400,

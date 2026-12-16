@@ -17,6 +17,11 @@ KRPII_VERSION = "0.2.0-oss"
 LOG_LEVEL = "info"
 # Stage 2 NER 서버를 쓸 때만 설정 (balanced 모드). 비워두면 Stage 1만 동작.
 # NER_SERVICE_URL = "https://krpii-ner.example.com"
+# 일일 예산(daily_budget_microcents) 비용 추정용 가격표 (선택, lib/budget.ts)
+# USD / 100만 토큰 [입력, 출력]. 키는 모델 이름 접두사(가장 긴 것이 우선), "*"는 기본값.
+# 값은 각 제공사 가격표를 보고 넣는다. 설정하지 않으면 모든 모델을 [15, 75]로 계산한다
+# (과대 추정 = 예산이 일찍 닫힘 = 안전한 쪽).
+# KRPII_PRICING = '{"model-prefix-": [1.0, 4.0], "*": [15, 75]}'
 
 # 가상키 메타데이터 + 봉투 암호화된 실제 LLM 키
 # wrangler kv namespace create "KEYS_KV" 로 생성 후 ID 입력
@@ -38,6 +43,12 @@ database_id = "REPLACE_AFTER_wrangler_d1_create"
 name = "RATE_LIMITER"
 namespace_id = "1001"
 simple = { limit = 60, period = 60 }
+
+# 공개 데모(/demo/detect) — 키가 공개돼 있으므로 클라이언트 IP 단위로 제한 (handlers/echo.ts)
+[[ratelimits]]
+name = "DEMO_RATE_LIMITER"
+namespace_id = "1002"
+simple = { limit = 10, period = 60 }
 
 # 시크릿 (별도 등록 필요):
 # wrangler secret put KRPII_MASTER_KEY

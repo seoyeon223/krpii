@@ -74,9 +74,12 @@ node scripts/demo.mjs
 | `src/lib/body.ts` | 요청 본문 전체 순회 · 마스킹, 응답 복원 |
 | `src/lib/masking.ts` | `MaskingSession`, `unmask` |
 | `src/lib/crypto.ts` | 봉투 암호화 (AES-256-GCM) |
+| `src/lib/budget.ts` | 일일 예산: 비용 추정, 하루(KST) 누적, 한도 확인 |
+| `src/lib/sse.ts` | Anthropic 스트림 강등 SSE 재구성, 패스스루 스트림 usage 관찰 |
 | `tests/isolation.test.ts` | 토큰 복원 격리 재현 테스트 |
 | `tests/tool-scan.test.ts` | 도구 호출 경로(tool_result, 도구 인자) 검사 |
 | `tests/properties.test.ts` | 속성 테스트 (fast-check) |
+| `tests/hardening.test.ts` | 데모 rate limit, Anthropic 스트림 형식, 일일 예산 |
 
 ## 라이선스
 MIT

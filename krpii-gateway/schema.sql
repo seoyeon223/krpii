@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS audit_events (
   -- 토큰 사용량 (LLM 응답에서 추출)
   tokens_in       INTEGER,
   tokens_out      INTEGER,
-  -- 비용 (USD millicent: 0.001 cent = 1)
+  -- 추정 비용 (microcent: 1/1,000,000 cent. lib/budget.ts의 가격표로 계산)
   cost_microcents INTEGER,
   -- 처리 결과
   status          INTEGER NOT NULL,           -- HTTP status
@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS virtual_keys (
   -- 정책
   detection_mode  TEXT DEFAULT 'balanced',    -- fast | balanced | thorough
   block_on_pii    INTEGER DEFAULT 0,          -- 0 = mask, 1 = block
-  daily_budget_microcents INTEGER,            -- NULL = unlimited
+  daily_budget_microcents INTEGER,            -- 하루(KST) 한도, microcent. NULL = unlimited
   -- 상태
   status          TEXT DEFAULT 'active',      -- active | suspended | revoked
   created_at      INTEGER NOT NULL,

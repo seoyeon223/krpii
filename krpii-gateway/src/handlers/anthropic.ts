@@ -14,6 +14,7 @@ import { maskRequestBody, unmaskResponseBody } from '../lib/body';
 import { MaskingSession } from '../lib/masking';
 import { logAuditEvent } from '../lib/audit';
 import { authMiddleware } from '../middleware/auth';
+import { anthropicTokensIn, formatAnthropicSse, observeSseUsage, waitUntil } from '../lib/sse';
 
 const ANTHROPIC_UPSTREAM = 'https://api.anthropic.com';
 
@@ -110,7 +111,7 @@ anthropicRouter.post('/messages', async (c) => {
         upstream: 'anthropic',
         model,
         matches: allMatches,
-        tokens_in: json.usage?.input_tokens,
+        tokens_in: anthropicTokensIn(json.usage),
         tokens_out: json.usage?.output_tokens,
         status: 200,
       });
@@ -130,15 +131,19 @@ anthropicRouter.post('/messages', async (c) => {
       upstream: 'anthropic',
       model,
       matches: allMatches,
-      tokens_in: json.usage?.input_tokens,
+      tokens_in: anthropicTokensIn(json.usage),
       tokens_out: json.usage?.output_tokens,
       status: 200,
     });
     return c.json(json, 200, scanHeaders);
   }
 
-  // 스트리밍 패스스루 (PII 없는 경우)
-  return new Response(upstreamRes.body, {
+  // 스트리밍 패스스루 (PII 없는 경우). 바이트는 그대로 넘기고 usage만 읽어 감사 로그·예산에 반영
+  const [stream, accounted] = observeSseUsage(upstreamRes.body!, 'anthropic', (usage) =>
+    logAuditEvent(c.env, ctx, { upstream: 'anthropic', model, matches: allMatches, ...usage, status: 200 }),
+  );
+  waitUntil(c, accounted);
+  return new Response(stream, {
     status: upstreamRes.status,
     headers: {
       'Content-Type': 'text/event-stream',
@@ -174,16 +179,4 @@ async function maybeBlock(
     },
     403,
   );
-}
-
-/** Anthropic 메시지 응답을 다운그레이드 시 SSE로 포맷 */
-function formatAnthropicSse(json: any): string {
-  // 실제 Anthropic 스트림은 message_start → content_block_start → content_block_delta → ...
-  // 단순화: 단일 message_start + message_stop
-  const lines: string[] = [];
-  lines.push(`event: message_start`);
-  lines.push(`data: ${JSON.stringify({ type: 'message_start', message: json })}\n`);
-  lines.push(`event: message_stop`);
-  lines.push(`data: ${JSON.stringify({ type: 'message_stop' })}\n`);
-  return lines.join('\n');
 }

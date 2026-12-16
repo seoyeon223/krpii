@@ -4,6 +4,7 @@
  */
 
 import type { AuditEvent, Env, PiiMatch, PiiSummaryEntry, RequestContext } from '../types';
+import { estimateCostMicrocents, recordSpend } from './budget';
 
 export function summarizePii(matches: PiiMatch[]): PiiSummaryEntry[] {
   const byType = new Map<string, { count: number; confSum: number }>();
@@ -33,6 +34,15 @@ export async function logAuditEvent(
     blocked_reason?: string;
   },
 ): Promise<void> {
+  // 응답 usage로 비용을 추정해 감사 로그에 남기고, 예산이 있는 키면 오늘 사용액에 더한다
+  const cost = estimateCostMicrocents(params.model, params.tokens_in, params.tokens_out, env);
+  if (cost !== null) {
+    try {
+      await recordSpend(env, ctx.virtual_key, cost);
+    } catch (err) {
+      console.error('recordSpend failed', err);
+    }
+  }
   const event: AuditEvent = {
     id: crypto.randomUUID(),
     user_id: ctx.virtual_key.user_id,
@@ -44,7 +54,7 @@ export async function logAuditEvent(
     pii_summary: summarizePii(params.matches),
     tokens_in: params.tokens_in ?? null,
     tokens_out: params.tokens_out ?? null,
-    cost_microcents: null, // TODO: 모델별 가격표로 계산
+    cost_microcents: cost, // 추정치 (lib/budget.ts)
     status: params.status,
     blocked_reason: params.blocked_reason ?? null,
     latency_ms: Date.now() - ctx.start_ms,

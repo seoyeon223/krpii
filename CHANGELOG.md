@@ -13,6 +13,8 @@
 - **같은 PII 값의 탐지되지 않은 다른 출현이 그대로 나가던 문제** (cargo-fuzz 발견). 예: `6@8542574-534197 … 42574-534197`에서 뒤쪽만 계좌로 탐지되고 앞쪽은 숫자가 붙어 그대로 전송. 이제 한 번 PII로 판정된 값(6자 이상)은 요청 전체에서 모든 출현을 같은 토큰으로 가림 (Rust `propagate_known_values`, TS `MaskingSession`)
 
 - **의존성 취약점 정리.** `hono` 4.12 → 4.13.27 (런타임, 권고 16건), `vitest` 2 → 5·`wrangler` 3 → 4 (개발 도구, critical 2건), Rust `cargo update` (`serde_json` 등 3건). `npm audit`·`cargo audit` 0건
+- **일일 예산 집행.** `daily_budget_microcents`가 저장만 되고 쓰이지 않던 문제. 응답 usage로 비용을 추정해 하루(KST) 단위로 누적하고, 한도 이상이면 업스트림 호출 전에 429 `budget_exceeded` (`lib/budget.ts`). 패스스루 스트림도 usage를 읽어 반영. 감사 로그 `cost_microcents` 기록
+- **공개 데모 엔드포인트 남용 방지.** `/demo/detect`에 클라이언트 IP 단위 rate limit(`DEMO_RATE_LIMITER`, 10회/분)과 파싱 전 본문 크기 제한(256KB)
 - **NER 서버 공급망 고정.** `requirements.lock`(sha256 해시) + `--require-hashes`, 모델 커밋 해시 고정 + safetensors만 로드, 실행 시 Hugging Face 오프라인
 
 ### Changed
@@ -25,6 +27,7 @@
 ### Fixed
 - NER Docker 이미지가 시작되지 않던 문제 (실행 사용자 홈과 패키지 경로 불일치로 `uvicorn` import 실패). CI에 이미지 기동·추론 스모크 테스트 추가
 - OpenAI 스트림 강등 시 `tool_calls`가 빠지던 문제
+- Anthropic 스트림 강등 응답이 SDK에서 빈 메시지가 되던 문제. 실제 Messages 스트림 이벤트 순서(`content_block_*`, `message_delta`)로 재구성 (`lib/sse.ts`)
 - Rust `unmask`가 다중 패스여서 복원된 값 안의 토큰 모양 문자열이 다시 치환되던 문제 (proptest 발견)
 - 제로폭 문자만 있는 구간에서 `normalize::to_original`이 start > end를 돌려주던 문제 (proptest 발견)
 
@@ -34,6 +37,8 @@
 - CI: 퍼징 job (타깃당 60초)
 - CI 보안 스캔: `security.yml` (cargo audit, npm audit + signatures, pip-audit, gitleaks, zizmor, 매주), `codeql.yml` (JS/TS·Python·Rust·Actions), `dependabot.yml`
 - `tests/tool-scan.test.ts`: 도구 호출 경로 12건, 본문 순회 속성 테스트
+- `tests/hardening.test.ts`: 데모 rate limit, Anthropic 스트림 형식, 일일 예산 15건
+- `scripts/create-vkey.mjs --daily-budget-usd`, `KRPII_PRICING` 가격표 설정
 
 ## [0.2.0] - 2026-12-15
 

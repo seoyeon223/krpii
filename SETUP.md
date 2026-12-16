@@ -94,7 +94,9 @@ npx wrangler deploy
 
 ```bash
 KRPII_MASTER_KEY='<위에서 만든 값>' REAL_KEY='sk-...' \
-  node scripts/create-vkey.mjs --upstream openai --user me --mode fast > vkey.json
+  node scripts/create-vkey.mjs --upstream openai --user me --mode fast --daily-budget-usd 5 > vkey.json
+# --daily-budget-usd: 하루(KST) 추정 사용액 한도. 넘으면 429. 빼면 무제한.
+# 비용은 wrangler.toml의 KRPII_PRICING 가격표로 계산 (없으면 비싼 기본 단가)
 
 npx wrangler kv key put --binding=KEYS_KV --remote \
   "vkey:$(node -p "require('./vkey.json').id")" "$(cat vkey.json)"

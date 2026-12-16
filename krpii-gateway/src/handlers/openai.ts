@@ -17,6 +17,7 @@ import { maskRequestBody, unmaskResponseBody } from '../lib/body';
 import { MaskingSession } from '../lib/masking';
 import { logAuditEvent } from '../lib/audit';
 import { authMiddleware } from '../middleware/auth';
+import { observeSseUsage, waitUntil } from '../lib/sse';
 
 const OPENAI_UPSTREAM = 'https://api.openai.com';
 
@@ -94,6 +95,10 @@ openaiRouter.post('/chat/completions', async (c) => {
   const downgradeStream = hadPii && isStream;
   if (downgradeStream) {
     body.stream = false;
+  } else if (isStream && ctx.virtual_key.daily_budget_microcents != null) {
+    // 예산이 있는 키는 스트림 마지막에 usage 청크를 받아야 비용을 셀 수 있다.
+    // (OpenAI 표준 옵션. 클라이언트는 choices가 빈 청크 하나를 더 받는다)
+    body.stream_options = { ...(body.stream_options ?? {}), include_usage: true };
   }
 
   // ─── 3) OpenAI 호출 ───
@@ -169,8 +174,12 @@ openaiRouter.post('/chat/completions', async (c) => {
   }
 
   // ─── 4-b) 스트리밍 응답 (PII 없는 경우만 도달) ───
-  // 단순 패스스루 — Body를 그대로 전달
-  return new Response(upstreamRes.body, {
+  // 바이트는 그대로 패스스루하고 usage만 읽어 감사 로그·예산에 반영
+  const [stream, accounted] = observeSseUsage(upstreamRes.body!, 'openai', (usage) =>
+    logAuditEvent(c.env, ctx, { upstream: 'openai', model, matches: allMatches, ...usage, status: 200 }),
+  );
+  waitUntil(c, accounted);
+  return new Response(stream, {
     status: upstreamRes.status,
     headers: {
       'Content-Type': 'text/event-stream',
@@ -179,8 +188,6 @@ openaiRouter.post('/chat/completions', async (c) => {
       ...scanHeaders,
     },
   });
-  // 감사 로그는 별도 백그라운드로 추적해야 함 (스트림은 토큰 카운트 알 수 없음)
-  // ctx.waitUntil 활용 가능 — TODO
 });
 
 /** OpenAI 응답 JSON을 단일 SSE 청크로 포맷 (스트림 다운그레이드용) */

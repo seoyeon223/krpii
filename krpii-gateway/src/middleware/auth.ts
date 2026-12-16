@@ -4,13 +4,15 @@
  * 흐름:
  *   1) Authorization 헤더에서 가상키 추출 (Bearer 또는 x-api-key)
  *   2) KEYS_KV에서 가상키 정보 + 암호화된 실제키 조회
- *   3) 실제키를 봉투 복호화
- *   4) Hono context에 RequestContext 실어줌
+ *   3) rate limit, 일일 예산 확인
+ *   4) 실제키를 봉투 복호화
+ *   5) Hono context에 RequestContext 실어줌
  */
 
 import { createMiddleware } from 'hono/factory';
 import type { Env, RequestContext, VirtualKey } from '../types';
 import { decryptEnvelope } from '../lib/crypto';
+import { isOverBudget } from '../lib/budget';
 
 const VIRTUAL_KEY_PREFIX = 'kp_';
 
@@ -63,7 +65,16 @@ export const authMiddleware = createMiddleware<{
     );
   }
 
-  // 4) 실제 키 봉투 복호화
+  // 4) 일일 예산 (daily_budget_microcents). 오늘(KST) 추정 사용액이 한도 이상이면 거부.
+  //    업스트림을 부르기 전에 막으므로 도용된 키로 쓸 수 있는 비용이 하루 한도로 묶인다.
+  if (await isOverBudget(c.env, vKeyMeta)) {
+    return c.json(
+      { error: { message: 'Daily budget exceeded for this key', type: 'budget_exceeded' } },
+      429,
+    );
+  }
+
+  // 5) 실제 키 봉투 복호화
   let realKey: string;
   try {
     realKey = await decryptEnvelope(vKeyMeta.encrypted_real_key, c.env.KRPII_MASTER_KEY);
