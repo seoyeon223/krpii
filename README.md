@@ -191,5 +191,3 @@ cd krpii-detect/fuzz && cargo +nightly fuzz run mask_roundtrip seeds   # 퍼징 
 ## 라이선스
 
 MIT — [LICENSE](./LICENSE). 버그·질문은 [Issues](https://github.com/seoyeon223/krpii/issues), 보안 문제는 [SECURITY.md](./SECURITY.md#취약점-보고)의 비공개 경로로 알려 주세요.
-#   s e o y e o n 2 2 3 . g i t h u b . i o  
- 
