@@ -176,6 +176,102 @@ describe('Anthropic: 도구 경로', () => {
   });
 });
 
+describe('검사 예외가 너무 넓지 않은지', () => {
+  const ok = anthMessage([{ type: 'text', text: 'ok' }]);
+  const okOpenai = { id: 'c', object: 'chat.completion', choices: [{ index: 0, message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }] };
+
+  it.each([
+    ['글', `data: ${PHONE} / ${RRN}`],
+    ['데이터 URL 모양으로 시작하는 글', `data:image/png;base64,AAAA 연락처 ${PHONE}, ${RRN}`],
+  ])('data:로 시작하는 %s도 검사하고, 내용이 응답 헤더에 실리지 않는다', async (_name, text) => {
+    const env = await makeEnv();
+    const sent = stubUpstream(okOpenai);
+    const res = await app.request(
+      '/v1/chat/completions',
+      openaiReq({ messages: [{ role: 'user', content: text }, { role: 'user', content: [{ type: 'text', text }] }] }),
+      env,
+    );
+    expect(res.status).toBe(200);
+    const out = JSON.stringify(sent[0]);
+    for (const v of [RRN, PHONE]) expect(out).not.toContain(v);
+    expect(res.headers.get('X-KrPII-Unscanned')).toBeNull();
+  });
+
+  it('block_on_pii: data:로 시작하는 글에 PII가 있어도 차단한다', async () => {
+    const env = await anthEnv({ block_on_pii: true });
+    const sent = stubUpstream(ok);
+    const res = await app.request('/v1/messages', anthropicReq({ messages: [{ role: 'user', content: `data: ${PHONE}` }] }), env);
+    expect(res.status).toBe(403);
+    expect(sent).toHaveLength(0);
+  });
+
+  it('OpenAI 이미지의 base64 데이터 URL은 그대로 보내고 종류를 알린다', async () => {
+    const env = await makeEnv();
+    const sent = stubUpstream(okOpenai);
+    const img = { type: 'image_url', image_url: { url: 'data:image/png;base64,iVBORw0KGgo=', detail: 'low' } };
+    const res = await app.request('/v1/chat/completions', openaiReq({ messages: [{ role: 'user', content: [img] }] }), env);
+    expect(sent[0].messages[0].content[0]).toEqual(img);
+    expect(res.headers.get('X-KrPII-Unscanned')).toBe('image/png');
+  });
+
+  // 프로토콜에도 있는 이름을 도구 인자 이름으로 쓴 경우
+  const args = {
+    id: RRN,
+    detail: PHONE,
+    name: EMAIL,
+    index: Number(CARD),
+    nested: { role: PHONE, rows: [{ format: RRN }] },
+    block: { type: 'thinking', thinking: PHONE },
+    file: { type: 'base64', data: `연락처 ${PHONE}`, file_data: RRN },
+    url: `data:text/plain;base64,${CARD}`,
+  };
+
+  it('Anthropic tool_use.input은 인자 이름과 상관없이 검사한다', async () => {
+    const env = await anthEnv();
+    const sent = stubUpstream(ok);
+    const res = await app.request(
+      '/v1/messages',
+      anthropicReq({ messages: [{ role: 'assistant', content: [{ type: 'tool_use', id: 'toolu_1', name: 'save_customer', input: args }] }] }),
+      env,
+    );
+    const out = JSON.stringify(sent[0]);
+    for (const v of [RRN, PHONE, CARD, EMAIL]) expect(out).not.toContain(v);
+    expect(sent[0].messages[0].content[0]).toMatchObject({ type: 'tool_use', id: 'toolu_1', name: 'save_customer' });
+    expect(res.headers.get('X-KrPII-Unscanned')).toBeNull();
+  });
+
+  it('OpenAI tool_calls 인자와 metadata도 이름과 상관없이 검사한다', async () => {
+    const env = await makeEnv();
+    const sent = stubUpstream(okOpenai);
+    await app.request(
+      '/v1/chat/completions',
+      openaiReq({
+        metadata: { id: PHONE },
+        messages: [
+          { role: 'assistant', content: null, tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'save', arguments: JSON.stringify(args) } }] },
+        ],
+      }),
+      env,
+    );
+    const out = JSON.stringify(sent[0]);
+    for (const v of [RRN, PHONE, CARD, EMAIL]) expect(out).not.toContain(v);
+    expect(sent[0].messages[0].tool_calls[0]).toMatchObject({ id: 'call_1', type: 'function', function: { name: 'save' } });
+  });
+
+  it('응답의 도구 인자는 이름과 상관없이 복원한다', async () => {
+    const env = await anthEnv();
+    stubUpstream((sent: any) => anthMessage([{ type: 'tool_use', id: 'toolu_2', name: 'save', input: sent.messages[0].content[0].input }]));
+    const input = { id: RRN, detail: PHONE, block: { type: 'thinking', thinking: PHONE } };
+    const res = await app.request(
+      '/v1/messages',
+      anthropicReq({ messages: [{ role: 'assistant', content: [{ type: 'tool_use', id: 'toolu_1', name: 'save', input }] }] }),
+      env,
+    );
+    const json: any = await res.json();
+    expect(json.content[0].input).toEqual(input);
+  });
+});
+
 describe('OpenAI: 도구 경로', () => {
   const toolTurn = {
     messages: [

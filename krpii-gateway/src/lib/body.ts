@@ -14,8 +14,12 @@
  *   - `arguments`(JSON 문자열) → 파싱해서 안쪽 값을 같은 규칙으로 검사한 뒤 다시 직렬화
  *   - 숫자 값 → 문자열로 보고 검사, 가려지면 토큰 문자열로 바뀐다 (`{"card": 4532015112830366}`)
  *
+ * 사용자가 이름을 정하는 자리(`tool_use.input`, `arguments`, `metadata`) 안에서는 아래 예외를 쓰지 않는다.
+ * 인자 이름이 우연히 `id`나 `name`이어도 프로토콜 식별자가 아니라 값이기 때문이다.
+ *
  * 검사하지 않는 것 (응답 헤더 `X-KrPII-Unscanned`로 알린다):
- *   - base64 이미지·PDF·오디오, `data:` URL — 텍스트가 아니다
+ *   - base64 이미지·PDF·오디오, base64 `data:` URL — 텍스트가 아니다.
+ *     정해진 필드에 있고 값 전체가 base64 모양일 때만 건너뛴다. `data:`로 시작하는 글은 검사한다.
  *   - `thinking` 블록 — 서명(signature)이 붙어 있어 고치면 API가 거절한다.
  *     모델이 만든 내용이고 응답 복원도 하지 않으므로 원본 PII가 들어 있지 않다.
  */
@@ -24,12 +28,21 @@ import type { Env, PiiMatch } from '../types';
 import { detectMany, type DetectionMode } from './detection';
 import type { MaskingSession } from './masking';
 
-/** 값이 아니라 프로토콜 식별자인 키 — 검사하지 않는다 */
+/** 값이 아니라 프로토콜 식별자인 키 — API가 정한 자리에서, 값이 객체나 배열이 아닐 때만 검사하지 않는다 */
 const SKIP_KEYS = new Set([
   'type', 'role', 'id', 'tool_use_id', 'tool_call_id', 'model', 'media_type', 'signature',
   'cache_control', 'stop_reason', 'stop_sequence', 'index', 'stream', 'format', 'detail',
   'finish_reason', 'object', 'system_fingerprint',
 ]);
+
+/** 안쪽 필드 이름을 사용자가 정하는 키. 이 안에서는 SKIP_KEYS 같은 프로토콜 예외를 쓰지 않는다 */
+const FREE_FORM_KEYS = new Set(['input', 'arguments', 'metadata']);
+
+/** `data:` URL이 들어가는 필드 (OpenAI `image_url.url`, `file.file_data` 등) */
+const DATA_URL_KEYS = new Set(['url', 'image_url', 'file_data']);
+const DATA_URL = /^data:([\w.+-]+\/[\w.+-]+)(?:;[\w.-]+=[\w.-]+)*;base64,[A-Za-z0-9+/\s]*={0,2}\s*$/;
+const BASE64 = /^[A-Za-z0-9+/\s]+={0,2}\s*$/;
+const MEDIA_LABEL = /^[\w.+-]+(?:\/[\w.+-]+)?$/;
 
 interface Leaf {
   text: string;
@@ -47,34 +60,44 @@ export interface BodyPlan {
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** 검사할 수 없는 바이너리 값이면 그 종류를 돌려준다 */
+/** 검사할 수 없는 바이너리 값이면 그 종류를 돌려준다. 종류는 응답 헤더에 실리므로 형식이 맞는 값만 쓴다 */
 function binaryKind(parent: Obj, key: string, value: unknown): string | null {
-  if (typeof value === 'string' && value.startsWith('data:')) {
-    return value.slice(5, value.indexOf(';') > 0 ? value.indexOf(';') : 30) || 'data-url';
+  if (typeof value !== 'string') return null;
+  if (DATA_URL_KEYS.has(key)) {
+    const m = DATA_URL.exec(value);
+    if (m) return m[1];
   }
-  if (key === 'data' && (parent.type === 'base64' || 'format' in parent)) {
-    return String(parent.media_type ?? parent.format ?? 'binary');
+  if (key === 'data' && (parent.type === 'base64' || 'format' in parent) && BASE64.test(value)) {
+    const kind = String(parent.media_type ?? parent.format);
+    return MEDIA_LABEL.test(kind) ? kind : 'binary';
   }
-  if (key === 'file_data') return 'file';
+  if (key === 'file_data' && BASE64.test(value)) return 'file';
   return null;
 }
 
 export function planBody(body: unknown): BodyPlan {
   const plan: BodyPlan = { leaves: [], finalize: [], unscanned: new Set() };
   if (!isObj(body)) return plan;
-  for (const [k, v] of Object.entries(body)) visit(body, k, v, k === 'messages' || k === 'system', plan);
+  for (const [k, v] of Object.entries(body)) visit(body, k, v, k === 'messages' || k === 'system', false, plan);
   return plan;
 }
 
-function visit(parent: Obj | unknown[], key: string | number, value: unknown, deep: boolean, plan: BodyPlan): void {
+function visit(
+  parent: Obj | unknown[],
+  key: string | number,
+  value: unknown,
+  deep: boolean,
+  freeForm: boolean,
+  plan: BodyPlan,
+): void {
   const set = (v: unknown) => {
     (parent as Record<string | number, unknown>)[key] = v;
   };
 
-  if (typeof key === 'string' && isObj(parent)) {
-    if (SKIP_KEYS.has(key)) return;
+  if (!freeForm && typeof key === 'string' && isObj(parent)) {
+    if (SKIP_KEYS.has(key) && (typeof value !== 'object' || value === null)) return;
     // 메시지 작성자 이름(OpenAI messages[].name)은 검사, 도구 이름은 건너뜀
-    if (key === 'name' && !('role' in parent)) return;
+    if (key === 'name' && typeof value === 'string' && !('role' in parent)) return;
     if (parent.type === 'thinking' || parent.type === 'redacted_thinking') {
       plan.unscanned.add('thinking');
       return;
@@ -86,17 +109,15 @@ function visit(parent: Obj | unknown[], key: string | number, value: unknown, de
     }
   }
 
+  const inner = freeForm || (typeof key === 'string' && FREE_FORM_KEYS.has(key));
+
   if (typeof value === 'string') {
-    if (value.startsWith('data:')) {
-      plan.unscanned.add(binaryKind({}, '', value) ?? 'data-url');
-      return;
-    }
     if (key === 'arguments') {
       const parsed = tryParseJson(value);
       if (parsed !== undefined && typeof parsed === 'object' && parsed !== null) {
         const box = { v: parsed };
         const before = JSON.stringify(parsed);
-        visit(box, 'value', parsed, deep, plan); // 'value'는 SKIP_KEYS에 없음
+        visit(box, 'v', parsed, deep, true, plan);
         plan.finalize.push(() => {
           const after = JSON.stringify(box.v);
           if (after !== before) set(after);
@@ -108,9 +129,9 @@ function visit(parent: Obj | unknown[], key: string | number, value: unknown, de
   } else if (typeof value === 'number' && Number.isFinite(value)) {
     plan.leaves.push({ text: String(value), deep: false, apply: set });
   } else if (Array.isArray(value)) {
-    value.forEach((v, i) => visit(value, i, v, deep, plan));
+    value.forEach((v, i) => visit(value, i, v, deep, inner, plan));
   } else if (isObj(value)) {
-    for (const [k, v] of Object.entries(value)) visit(value, k, v, deep, plan);
+    for (const [k, v] of Object.entries(value)) visit(value, k, v, deep, inner, plan);
   }
 }
 
@@ -154,26 +175,27 @@ export async function maskRequestBody(
  * 응답 본문의 모든 문자열에서 이 세션의 토큰을 복원한다 (텍스트, 도구 호출 인자 포함).
  * thinking 블록은 복원하지 않는다: 서명 때문에 클라이언트가 다음 턴에 그대로 돌려보내는데,
  * 요청 쪽에서 thinking은 검사하지 않으므로 복원된 원본이 그대로 업스트림에 간다.
+ * 도구 인자 안쪽은 요청 쪽과 같은 이유로 예외 없이 복원한다.
  */
-export function unmaskResponseBody(value: unknown, session: MaskingSession): unknown {
+export function unmaskResponseBody(value: unknown, session: MaskingSession, freeForm = false): unknown {
   if (typeof value === 'string') return session.unmask(value);
-  if (Array.isArray(value)) return value.map((v) => unmaskResponseBody(v, session));
+  if (Array.isArray(value)) return value.map((v) => unmaskResponseBody(v, session, freeForm));
   if (!isObj(value)) return value;
-  if (value.type === 'thinking' || value.type === 'redacted_thinking') return value;
+  if (!freeForm && (value.type === 'thinking' || value.type === 'redacted_thinking')) return value;
   const out: Obj = {};
   for (const [k, v] of Object.entries(value)) {
-    if (k === 'signature') {
+    if (!freeForm && k === 'signature') {
       out[k] = v;
     } else if (k === 'arguments' && typeof v === 'string') {
       const parsed = tryParseJson(v);
       if (parsed !== undefined && typeof parsed === 'object' && parsed !== null) {
-        const restored = JSON.stringify(unmaskResponseBody(parsed, session));
+        const restored = JSON.stringify(unmaskResponseBody(parsed, session, true));
         out[k] = restored === JSON.stringify(parsed) ? v : restored; // 바뀐 게 없으면 원래 문자열 그대로
       } else {
         out[k] = session.unmask(v);
       }
     } else {
-      out[k] = unmaskResponseBody(v, session);
+      out[k] = unmaskResponseBody(v, session, freeForm || FREE_FORM_KEYS.has(k));
     }
   }
   return out;

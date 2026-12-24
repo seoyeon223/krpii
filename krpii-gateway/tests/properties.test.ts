@@ -147,7 +147,14 @@ describe('속성: 요청 본문 전체 검사 (lib/body.ts)', () => {
     const env = await makeEnv();
     await fc.assert(
       fc.asyncProperty(tree, async (t) => {
-        const original = { messages: [{ role: 'user', content: t }], metadata: { tag: t } };
+        // 도구 인자와 metadata 안에서는 프로토콜과 같은 이름(id, detail)이어도 검사해야 한다
+        const original = {
+          messages: [
+            { role: 'user', content: t },
+            { role: 'assistant', content: [{ type: 'tool_use', id: 'toolu_1', name: 'f', input: { id: t, detail: [t] } }] },
+          ],
+          metadata: { tag: t, id: t },
+        };
         const body = structuredClone(original);
         const s = new MaskingSession();
         await maskRequestBody(body, s, 'fast', env);
