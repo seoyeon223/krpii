@@ -148,10 +148,12 @@ async def detect(req: DetectRequest) -> DetectResponse:
                     source="ner",
                 )
             )
-    except Exception as e:
+    except Exception:
+        # 모델이 실패했는데 도메인 룰 결과만 200으로 돌려주면, 게이트웨이는 이름·주소가 없는 정상 결과로
+        # 받아들이고 마스킹 없이 업스트림에 보낸다. 실패를 503으로 알려서 게이트웨이가 요청을 막게 한다
+        # (게이트웨이 기본 동작: fail-closed, krpii-gateway/src/lib/detection.ts).
         logger.exception("NER detection failed")
-        # NER 실패 시에도 도메인 룰은 계속 — 부분 실패 허용
-        # 단, 클라이언트에 500 안 보내고 빈 결과 + 도메인 룰만 반환
+        raise HTTPException(status_code=503, detail="NER model unavailable")
 
     # ─ Stage 2b: 도메인 룰 (의료/금융) ─
     if req.include_domain:

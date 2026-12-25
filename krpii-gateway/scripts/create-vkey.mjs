@@ -3,9 +3,12 @@
  * 가상키 발급 — 실제 LLM 키를 봉투 암호화해서 KEYS_KV에 넣을 JSON을 만든다.
  *
  *   KRPII_MASTER_KEY=<wrangler secret에 넣은 값> REAL_KEY=sk-... \
- *     node scripts/create-vkey.mjs --upstream openai --user me [--daily-budget-usd 5] > vkey.json
+ *     node scripts/create-vkey.mjs --upstream openai --user me [--mode balanced] [--ner-fail-open] [--daily-budget-usd 5] > vkey.json
  *   npx wrangler kv key put --binding=KEYS_KV "vkey:$(node -p "require('./vkey.json').id")" "$(cat vkey.json)" --remote
  *   rm vkey.json
+ *
+ * --ner-fail-open: balanced 모드에서 NER 서버가 실패해도 Stage 1 결과로 진행한다(이름·주소가 가려지지 않은 채
+ *   나갈 수 있음). 주지 않으면 NER 장애 시 503으로 막는다(기본).
  *
  * 암호화 포맷은 src/lib/crypto.ts(encryptEnvelope)와 동일하다.
  * tests/create-vkey.test.ts 가 crypto.ts의 decryptEnvelope로 복호화되는지 검증한다.
@@ -40,7 +43,7 @@ export function usdToMicrocents(usd) {
   return Math.round(n * 100_000_000);
 }
 
-export async function createVirtualKey({ realKey, masterKey, upstream, userId, mode = 'fast', dailyBudgetMicrocents = null }) {
+export async function createVirtualKey({ realKey, masterKey, upstream, userId, mode = 'fast', dailyBudgetMicrocents = null, nerFailOpen = false }) {
   const id = `kp_${crypto.randomUUID().replace(/-/g, '')}`;
   return {
     id,
@@ -50,6 +53,7 @@ export async function createVirtualKey({ realKey, masterKey, upstream, userId, m
     detection_mode: mode,
     block_on_pii: false,
     daily_budget_microcents: dailyBudgetMicrocents,
+    ...(nerFailOpen ? { ner_fail_open: true } : {}),
     status: 'active',
   };
 }
@@ -61,6 +65,7 @@ if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith
       user: { type: 'string', default: 'default-user' },
       mode: { type: 'string', default: 'fast' },
       'daily-budget-usd': { type: 'string' },
+      'ner-fail-open': { type: 'boolean', default: false },
     },
   });
   const { KRPII_MASTER_KEY, REAL_KEY } = process.env;
@@ -75,6 +80,7 @@ if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith
   const vk = await createVirtualKey({
     realKey: REAL_KEY, masterKey: KRPII_MASTER_KEY, upstream: values.upstream, userId: values.user, mode: values.mode,
     dailyBudgetMicrocents: usdToMicrocents(values['daily-budget-usd']),
+    nerFailOpen: values['ner-fail-open'],
   });
   process.stdout.write(JSON.stringify(vk) + '\n');
 }

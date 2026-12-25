@@ -132,7 +132,7 @@ v0.1.0 문서는 "thorough 모드 = Stage 3 LLM 폴백, 최대 정확도"라고 
 | 보내는 데이터 | v0.1.0: **원문 전체**(주민번호·카드번호 포함). v0.2.0: Stage 1이 찾은 영역을 같은 길이 `#`로 지운 텍스트. 이름·주소·문맥은 여전히 전송된다 |
 | 서버 로그 | uvicorn `--no-access-log`(Dockerfile), 애플리케이션은 본문·탐지 결과를 로그에 쓰지 않음, 예외는 스택만. Fly.io는 stdout만 수집 |
 | 인증 | `X-API-Key`, 상수 시간 비교(`hmac.compare_digest`)로 변경 |
-| 장애 시 | **부분 fail-open**: NER이 응답하지 않으면 Stage 1 결과만으로 진행하므로 이름·주소가 마스킹되지 않은 채 LLM으로 간다 |
+| 장애 시 | 처음에는 **부분 fail-open**이었다(NER이 실패하면 Stage 1 결과만으로 진행해 이름·주소가 그대로 나감). 지금은 기본이 **fail-closed**: 503 `ner_unavailable`, 업스트림 호출 없음. 키에 `ner_fail_open=true`를 둔 경우에만 예전처럼 진행 ([점검 7](#점검-7-남아-있던-두-가지-ner-장애--예산-한도)) |
 
 Stage 1 영역을 지우고 보내도 정확도는 떨어지지 않았다. 오히려 인명 재현율이 62.5% → 69.1%로 올랐다(숫자열이 모델을 덜 헷갈리게 함, [benchmark](./benchmark/README.md)).
 
@@ -288,12 +288,51 @@ CI 보안 스캔을 붙이기 전에 로컬에서 먼저 돌려 본 결과다 (2
 | **Anthropic 스트림 강등 형식 오류.** PII가 있으면 스트리밍을 끄고 받은 뒤 SSE로 다시 보내는데, 완성된 메시지를 `message_start` 하나에 넣고 `message_stop`으로 끝냈다 | Anthropic SDK는 `message_start`의 content를 버리고 `content_block_*` 이벤트만 누적한다. **PII가 든 요청일수록 클라이언트가 빈 응답을 받았다** (도구 호출도 사라짐) | 실제 스트림 순서로 재구성: `message_start`(빈 content) → 블록마다 `content_block_start`/`delta`/`stop` (`text_delta`, `input_json_delta`, `thinking_delta`·`signature_delta`) → `message_delta`(stop_reason, usage) → `message_stop` (`lib/sse.ts`) | SDK 누적 방식을 그대로 구현한 테스트로 원래 응답(text·tool_use·thinking)과 같은지 비교 |
 | **일일 예산 미집행.** 가상키에 `daily_budget_microcents` 필드가 있었지만 읽는 코드가 없었고, 감사 로그의 비용도 늘 `null`이었다 | 가상키가 도용되면(T6) 비용 상한이 rate limit(60회/분)뿐 | 응답 usage로 비용을 추정해 KV에 하루(KST) 단위로 누적, 한도 이상이면 **업스트림 호출 전에** 429 `budget_exceeded`. 패스스루 스트림도 바이트는 그대로 넘기면서 usage만 읽어 반영(OpenAI는 예산이 있는 키에만 `stream_options.include_usage`를 켬). 감사 로그 `cost_microcents`도 채움 (`lib/budget.ts`) | 누적·한도 차단·업스트림 미호출, 키별 분리, 스트림 2종, 예산 없는 키는 기록·본문 변경 없음 |
 
-**예산의 한계 (그대로 남은 것):**
-- 소프트 한도다. 진행 중인 요청은 끝까지 처리하므로 마지막 요청만큼 넘을 수 있다. KV는 원자적 증가가 없어서 동시에 끝난 요청끼리 합산이 일부 빠질 수 있다. 정확한 한도가 필요하면 Durable Object로 바꿔야 한다.
+**예산의 한계 (이 시점에 남은 것):**
+- 소프트 한도였다. 진행 중인 요청은 끝까지 처리하므로 마지막 요청만큼 넘을 수 있었고, KV는 원자적 증가가 없어서 동시에 끝난 요청끼리 합산이 일부 빠질 수 있었다. → [점검 7](#점검-7-남아-있던-두-가지-ner-장애--예산-한도)에서 Durable Object 예약 방식으로 바꿨다.
 - 비용은 **추정치**다. 가격표(`KRPII_PRICING`)를 넣지 않으면 모든 모델을 비싼 기본 단가(입력 $15, 출력 $75 / 100만 토큰)로 계산한다. 과대 추정이면 예산이 일찍 닫힐 뿐이라 안전한 쪽으로 틀리게 했다.
-- 업스트림 오류 응답과 usage가 없는 스트림은 비용 0으로 본다.
+- 업스트림 오류 응답과 usage가 없는 스트림은 비용 0으로 봤다. (점검 7 이후: usage를 모르면 예약액 전체로 계산)
 
 검증: 수정을 되돌리면(예산 확인·데모 rate limit 제거) 해당 테스트가 실패하는 것을 확인했다.
+
+---
+
+## 점검 7: 남아 있던 두 가지 (NER 장애 · 예산 한도)
+
+점검 2와 점검 6에서 "남은 위험"으로 적어 두고 넘어간 두 가지를 고쳤다. 둘 다 '고쳤다'고 쓰기에는 부족했다.
+
+### NER 장애 시 fail-closed
+
+| | 이전 | 지금 |
+|---|---|---|
+| 게이트웨이 (`lib/detection.ts`) | NER 호출이 실패하면 로그만 남기고 빈 결과 → Stage 1 결과로 진행. 이름·주소가 그대로 업스트림에 감 | 기본은 `NerUnavailableError` → 503 `ner_unavailable`, **업스트림 호출 없음**, 감사 로그 `blocked_reason=ner_unavailable` (`lib/guards.ts`). 가상키에 `ner_fail_open=true`일 때만 예전 동작 (`create-vkey.mjs --ner-fail-open`) |
+| NER 서버 (`krpii-ner/app/main.py`) | 모델이 예외를 던져도 도메인 룰 결과만 담아 **200**. 게이트웨이는 이것을 정상 결과로 받아서 위 처리조차 타지 않았다 | 503. `/detect/batch`도 같다 |
+| `NER_SERVICE_URL` 미설정 | balanced 키도 조용히 Stage 1만 | 503 (설정 누락도 장애로 본다) |
+
+`fast` 모드(새 키의 기본값)는 NER을 부르지 않으므로 영향이 없다. balanced 키는 NER이 내려가 있으면 요청이 실패하는 대신 이름이 새지 않는다. 가용성이 더 중요하면 키 단위로 fail-open을 고를 수 있게 남겼다.
+
+테스트: `tests/ner-failure.test.ts` (연결 실패·500·URL 미설정 → 503·업스트림 0회, Anthropic 경로, fail-open 키, fast 키), `krpii-ner/tests/test_detect_failure.py` (모델 예외 → 503, batch 포함). 각각 수정을 되돌리면 실패하는 것을 확인했다.
+
+### 예산: 소프트 한도 → 하드 한도 (Durable Object 예약·정산)
+
+이전 방식은 요청 전에 "오늘 쓴 돈이 이미 한도 이상인가"만 봤다. 한도 바로 아래에서 비싼 요청 여러 개를 동시에 보내면 전부 통과했고, 합산도 KV read-add-write라 동시 요청끼리 덮어쓸 수 있었다.
+
+지금은 가상키마다 Durable Object(`BudgetCounter`, `lib/budget-counter.ts`) 하나가 그날의 `spent`(확정 사용액)와 `reserved`(진행 중인 요청의 예약액)를 가진다.
+
+1. **예약** (업스트림 호출 직전, `lib/guards.ts`): 이 요청이 쓸 수 있는 **최대 비용**을 계산해서 `spent + reserved + 최대 비용 ≤ 한도`일 때만 `reserved`에 더한다. 넘으면 429 `budget_exceeded`, 업스트림 호출 없음. 확인과 증가는 DO 안에서 `await` 없이 한 번에 실행되므로 동시 요청이 서로 끼어들 수 없다.
+2. **정산** (응답 후, `lib/audit.ts`): 예약을 빼고 실제 비용을 `spent`에 더한다. 업스트림 오류는 0, usage를 알 수 없으면 예약액 전체.
+
+최대 비용 = (보낼 본문의 UTF-8 바이트 수 + 2000) × 입력 단가 + 최대 출력 토큰 × 출력 단가.
+- 토큰 하나는 1바이트 이상이므로 바이트 수는 입력 토큰의 상한으로 쓸 수 있다. 2000은 시스템 프롬프트·도구 정의 같은 공급자 쪽 오버헤드 여유분이다.
+- 최대 출력 토큰은 Anthropic `max_tokens`(필수), OpenAI `max_completion_tokens`/`max_tokens` × `n`. OpenAI 요청에 상한이 없으면 **예산이 있는 키에만** `max_completion_tokens`를 넣는다(기본 4096, `KRPII_DEFAULT_MAX_OUTPUT_TOKENS`). 상한 없이는 최대 비용을 정할 수 없기 때문이다.
+- `BUDGET` 바인딩이 없거나 DO 호출이 실패하면 예산이 있는 키는 503 `budget_unavailable`(fail-closed). 예산이 없는 키는 DO를 전혀 쓰지 않는다.
+
+테스트(`tests/hardening.test.ts`): 예약·정산, 남은 한도가 최대 비용보다 작으면 429, **동시 6건 중 한도 안의 3건만 업스트림 호출**, usage 없음·오류 정산, 출력 상한 주입(예산 키만)과 `n`, 바인딩 없음 503, 예산 없는 키는 DO 미사용, 스트림 2종, `BudgetCounter` 단위(날짜 변경 포함). 예약 대신 이전처럼 "이미 넘었는가"만 보게 바꾸면 한도·동시성 테스트가 실패한다.
+
+**여전히 남는 것:**
+- 비용은 가격표(`KRPII_PRICING`) 기반 **추정치**다. 공급자 청구서와 다를 수 있다. 가격표가 없으면 비싼 기본 단가라 일찍 닫히는 쪽으로 틀린다.
+- 한도는 이 게이트웨이를 거친 요청에만 걸린다. 실제 LLM 키를 직접 쓰는 호출은 막지 못한다.
+- 입력 상한은 "토큰 하나 ≥ 1바이트"와 오버헤드 2000토큰 가정에 기댄다. 공급자가 요청에 그보다 많은 토큰을 덧붙이면 예약이 실제보다 작을 수 있다(정산은 실제 usage로 하므로 사용액 기록은 맞다).
 
 ---
 
@@ -332,7 +371,7 @@ CI 보안 스캔을 붙이기 전에 로컬에서 먼저 돌려 본 결과다 (2
 
 #### T6: 가상키 도용
 - **영향**: 도용자가 피해자 비용으로 LLM 호출
-- **대응**: 가상키 단위 rate limit (`RATE_LIMITER`, 60회/분), 일일 예산 `daily_budget_microcents` (점검 6, 소프트 한도·추정 비용). IP 허용 목록 없음
+- **대응**: 가상키 단위 rate limit (`RATE_LIMITER`, 60회/분), 일일 예산 `daily_budget_microcents` (점검 6·7, Durable Object 예약으로 하드 한도, 비용은 추정치). IP 허용 목록 없음
 - **잔여 위험**: 중간 (예산을 설정한 키는 낮음)
 
 #### T7: 감사 로그 변조·삭제

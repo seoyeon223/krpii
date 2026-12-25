@@ -12,11 +12,16 @@ export interface Env {
   RATE_LIMITER: RateLimit;
   // Rate limit — 공개 데모(/demo/detect), 클라이언트 IP 단위
   DEMO_RATE_LIMITER: RateLimit;
+  // Durable Object — 가상키별 일일 예산 카운터 (lib/budget-counter.ts).
+  // 예산이 있는 키는 이 바인딩이 없으면 요청을 거부한다 (fail-closed)
+  BUDGET?: DurableObjectNamespace;
   // vars
   KRPII_VERSION: string;
   NER_SERVICE_URL?: string;
   /** 일일 예산용 모델 가격표 (JSON, lib/budget.ts 참고). 없으면 비싼 기본 단가 */
   KRPII_PRICING?: string;
+  /** 요청에 최대 출력 토큰이 없을 때 예산 예약에 쓰는 값 (기본 4096) */
+  KRPII_DEFAULT_MAX_OUTPUT_TOKENS?: string;
   // secrets
   KRPII_MASTER_KEY: string;
   NER_API_KEY: string;
@@ -54,6 +59,12 @@ export interface VirtualKey {
   encrypted_real_key: string;   // 봉투 암호화된 진짜 키
   detection_mode: 'fast' | 'balanced' | 'thorough';
   block_on_pii: boolean;
+  /**
+   * balanced 모드에서 NER 서버가 실패했을 때 Stage 1 결과만으로 진행할지.
+   * 기본(false/없음)은 요청을 503으로 거부한다 (fail-closed). 이름·주소가 가려지지 않은 채
+   * 나가는 것보다 요청 실패가 낫다는 판단. 가용성이 더 중요할 때만 true로 둔다.
+   */
+  ner_fail_open?: boolean;
   /** 하루(KST) 사용 한도. 1 microcent = 1/1,000,000 cent. null = 무제한 (lib/budget.ts) */
   daily_budget_microcents: number | null;
   status: 'active' | 'suspended' | 'revoked';
@@ -92,4 +103,6 @@ export interface RequestContext {
   start_ms: number;
   /** 요청을 처리한 Cloudflare 데이터센터 (request.cf.colo, 예: ICN) */
   colo: string;
+  /** 업스트림 호출 전에 잡은 예산 예약. 감사 로그를 남길 때 실제 비용으로 정산한다 (lib/budget.ts) */
+  budget_reservation?: { vkeyId: string; day: string; amount: number };
 }

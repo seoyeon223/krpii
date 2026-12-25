@@ -1,4 +1,5 @@
 /** 핸들러 테스트용 메모리 환경 (KV·D1 mock, 가상키 발급). 업스트림은 각 테스트에서 fetch를 stub한다. */
+import { BudgetCounter } from '../../src/lib/budget-counter';
 import { encryptEnvelope } from '../../src/lib/crypto';
 import type { Env, VirtualKey } from '../../src/types';
 
@@ -23,11 +24,58 @@ export class MemoryKV {
   }
 }
 
+/**
+ * Durable Object 네임스페이스 대역. 이름마다 BudgetCounter 인스턴스 하나를 메모리 저장소로 만든다.
+ * 실제 DO처럼 생성자의 blockConcurrencyWhile이 끝난 뒤에만 요청을 넘긴다.
+ */
+export class MemoryBudgetNamespace {
+  objects = new Map<string, { instance: BudgetCounter; ready: Promise<unknown>; store: Map<string, unknown> }>();
+  fetchCount = 0;
+  idFromName(name: string) {
+    return name;
+  }
+  get(id: string) {
+    let obj = this.objects.get(id);
+    if (!obj) {
+      const store = new Map<string, unknown>();
+      let ready: Promise<unknown> = Promise.resolve();
+      const state = {
+        storage: {
+          get: async <T>(k: string) => store.get(k) as T | undefined,
+          put: async <T>(k: string, v: T) => {
+            store.set(k, structuredClone(v));
+          },
+        },
+        blockConcurrencyWhile: <T>(fn: () => Promise<T>) => {
+          const p = fn();
+          ready = p;
+          return p;
+        },
+      };
+      const instance = new BudgetCounter(state);
+      obj = { instance, ready, store };
+      this.objects.set(id, obj);
+    }
+    const target = obj;
+    return {
+      fetch: async (url: string, init?: RequestInit) => {
+        this.fetchCount++;
+        await target.ready;
+        return target.instance.fetch(new Request(url, init));
+      },
+    };
+  }
+}
+
 export async function makeEnv(
   extra: Array<[string, string, 'openai' | 'anthropic']> = [],
   opts: {
     block_on_pii?: boolean;
     daily_budget_microcents?: number | null;
+    detection_mode?: 'fast' | 'balanced' | 'thorough';
+    ner_fail_open?: boolean;
+    /** false면 BUDGET 바인딩을 두지 않는다 (설정 누락 상황) */
+    budgetBinding?: boolean;
     demoLimiter?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   } = {},
 ): Promise<Env> {
@@ -44,8 +92,9 @@ export async function makeEnv(
       user_id: user,
       upstream,
       encrypted_real_key: await encryptEnvelope(`sk-real-${user}`, master),
-      detection_mode: 'fast',
+      detection_mode: opts.detection_mode ?? 'fast',
       block_on_pii: opts.block_on_pii ?? false,
+      ...(opts.ner_fail_open !== undefined ? { ner_fail_open: opts.ner_fail_open } : {}),
       daily_budget_microcents: opts.daily_budget_microcents ?? null,
       status: 'active',
     };
@@ -59,6 +108,7 @@ export async function makeEnv(
     AUDIT_DB: noopDb as unknown as D1Database,
     RATE_LIMITER: { limit: async () => ({ success: true }) },
     DEMO_RATE_LIMITER: opts.demoLimiter ?? { limit: async () => ({ success: true }) },
+    ...(opts.budgetBinding === false ? {} : { BUDGET: new MemoryBudgetNamespace() as unknown as DurableObjectNamespace }),
     KRPII_VERSION: 'test',
     NER_SERVICE_URL: 'http://ner.invalid',
     DEFAULT_DETECTION_MODE: 'fast',

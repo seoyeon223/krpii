@@ -25,7 +25,7 @@
  */
 
 import type { Env, PiiMatch } from '../types';
-import { detectMany, type DetectionMode } from './detection';
+import { detectMany, type DetectionMode, type DetectOptions } from './detection';
 import type { MaskingSession } from './masking';
 
 /** 값이 아니라 프로토콜 식별자인 키 — API가 정한 자리에서, 값이 객체나 배열이 아닐 때만 검사하지 않는다 */
@@ -154,9 +154,11 @@ export async function maskRequestBody(
   session: MaskingSession,
   mode: DetectionMode,
   env: Env,
+  opts: DetectOptions = {},
 ): Promise<MaskBodyResult> {
   const plan = planBody(body);
-  const found = await detectMany(plan.leaves, mode, env);
+  // NER 장애 시 NerUnavailableError가 나면 본문은 아직 바뀌지 않은 상태다
+  const found = await detectMany(plan.leaves, mode, env, opts);
 
   // 1) 본문 순서대로 값을 등록 → 토큰 번호가 본문 순서, 모든 값이 모든 텍스트에 전파됨
   found.forEach((ms) => session.register(ms));

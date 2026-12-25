@@ -2,22 +2,26 @@
  * 남은 결함 3건의 회귀 테스트.
  *   1) 공개 데모 키: IP 단위 rate limit, 본문 크기 제한
  *   2) Anthropic 스트림 강등: 실제 Messages 스트림 이벤트 형식
- *   3) 일일 예산(daily_budget_microcents) 집행
+ *   3) 일일 예산(daily_budget_microcents) 집행: Durable Object 예약·정산으로 하드 한도
  */
 
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import app from '../src/app';
 import {
   budgetDay,
+  capOutputTokens,
+  DEFAULT_MAX_OUTPUT_TOKENS,
   estimateCostMicrocents,
+  estimateMaxCostMicrocents,
   FALLBACK_PRICE,
+  getBudgetState,
   parsePricing,
   priceFor,
-  spendKey,
 } from '../src/lib/budget';
+import { BudgetCounter } from '../src/lib/budget-counter';
 import { formatAnthropicSse } from '../src/lib/sse';
 import type { Env } from '../src/types';
-import { makeEnv, MemoryKV } from './helpers/env';
+import { makeEnv, MemoryBudgetNamespace } from './helpers/env';
 import { initStage1ForTests } from './helpers/wasm';
 
 const RRN = '800101-1000008';
@@ -281,51 +285,130 @@ describe('일일 예산 계산', () => {
   });
 });
 
-describe('일일 예산 집행', () => {
-  const okJson = (usage: object) => () => ({
+describe('일일 예산 집행 (Durable Object 예약·정산, 하드 한도)', () => {
+  const okJson = (usage?: object) => () => ({
     id: 'c1',
     object: 'chat.completion',
     choices: [{ index: 0, message: { role: 'assistant', content: '네' }, finish_reason: 'stop' }],
-    usage,
+    ...(usage ? { usage } : {}),
   });
+  const USAGE = { prompt_tokens: 1000, completion_tokens: 500 };
+  const ACTUAL = 1000 * 15 * 100 + 500 * 75 * 100; // 기본 단가로 5,250,000 microcent
+  const msg = { messages: [{ role: 'user', content: 'hi' }], max_completion_tokens: 500 };
+  /** 게이트웨이가 업스트림에 보낼 본문과 같은 모양으로 최대 비용을 계산한다 */
+  const reservationFor = (env: Env) => estimateMaxCostMicrocents('gpt-test', { model: 'gpt-test', ...msg }, 500, env);
 
-  it('비스트리밍 응답의 usage로 오늘 사용액을 누적하고, 한도에 닿으면 업스트림 호출 전에 429', async () => {
-    const env = await makeEnv([], { daily_budget_microcents: 10_000_000 }); // $0.10
-    const sent = stubUpstream(okJson({ prompt_tokens: 1000, completion_tokens: 500 }));
-    const kv = env.KEYS_KV as unknown as MemoryKV;
+  it('최대 비용을 예약하고 실제 비용으로 정산한다. 남은 한도가 다음 요청의 최대 비용보다 작으면 업스트림 호출 전에 429', async () => {
+    const probe = await makeEnv();
+    const R = reservationFor(probe);
+    expect(R).toBeGreaterThan(ACTUAL); // 예약은 실제 비용의 상한
+    const env = await makeEnv([], { daily_budget_microcents: ACTUAL + R + 1000 });
+    const sent = stubUpstream(okJson(USAGE));
 
-    const r1 = await app.request('/v1/chat/completions', openaiReq({ messages: [{ role: 'user', content: 'hi' }] }), env);
+    const r1 = await app.request('/v1/chat/completions', openaiReq(msg), env);
     expect(r1.status).toBe(200);
-    expect(kv.store.get(spendKey('kp_victim'))).toBe('5250000');
+    expect(await getBudgetState(env, 'kp_victim')).toMatchObject({ spent: ACTUAL, reserved: 0 });
 
-    const r2 = await app.request('/v1/chat/completions', openaiReq({ messages: [{ role: 'user', content: 'hi' }] }), env);
+    // 사용액 ACTUAL + 예약 R ≤ 한도 → 통과
+    const r2 = await app.request('/v1/chat/completions', openaiReq(msg), env);
     expect(r2.status).toBe(200);
-    expect(kv.store.get(spendKey('kp_victim'))).toBe('10500000');
+    expect(await getBudgetState(env, 'kp_victim')).toMatchObject({ spent: 2 * ACTUAL, reserved: 0 });
 
-    const r3 = await app.request('/v1/chat/completions', openaiReq({ messages: [{ role: 'user', content: 'hi' }] }), env);
+    // 사용액은 아직 한도 아래지만, 이번 요청의 최대 비용을 더하면 넘는다 → 업스트림에 보내지 않는다
+    expect(2 * ACTUAL).toBeLessThan(ACTUAL + R + 1000);
+    const r3 = await app.request('/v1/chat/completions', openaiReq(msg), env);
     expect(r3.status).toBe(429);
     expect((await r3.json<any>()).error.type).toBe('budget_exceeded');
-    expect(sent.length).toBe(2); // 세 번째는 업스트림에 가지 않았다
+    expect(sent.length).toBe(2);
 
     // 다른 가상키는 영향 없음
     const other = await app.request(
       '/v1/chat/completions',
-      { ...openaiReq({ messages: [] }), headers: { Authorization: 'Bearer kp_attacker', 'Content-Type': 'application/json' } },
+      { ...openaiReq(msg), headers: { Authorization: 'Bearer kp_attacker', 'Content-Type': 'application/json' } },
       env,
     );
     expect(other.status).toBe(200);
   });
 
-  it('예산이 없는 키는 사용액을 기록하지 않는다', async () => {
-    const env = await makeEnv();
-    stubUpstream(okJson({ prompt_tokens: 1000, completion_tokens: 500 }));
-    await app.request('/v1/chat/completions', openaiReq({ messages: [{ role: 'user', content: 'hi' }] }), env);
-    const kv = env.KEYS_KV as unknown as MemoryKV;
-    expect([...kv.store.keys()].some((k) => k.startsWith('spend:'))).toBe(false);
+  it('동시 요청: 진행 중인 요청의 예약까지 합쳐서 판단하므로 한도를 넘는 요청은 업스트림에 가지 않는다', async () => {
+    const probe = await makeEnv();
+    const R = reservationFor(probe);
+    const env = await makeEnv([], { daily_budget_microcents: 3 * R + 10 });
+    // 업스트림 응답을 붙잡아 두어 여섯 요청이 모두 진행 중인 상태를 만든다
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let upstreamCalls = 0;
+    vi.stubGlobal('fetch', async () => {
+      upstreamCalls++;
+      await gate;
+      return new Response(JSON.stringify(okJson(USAGE)()), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    const pending = Array.from({ length: 6 }, () => app.request('/v1/chat/completions', openaiReq(msg), env));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(await getBudgetState(env, 'kp_victim')).toMatchObject({ spent: 0, reserved: 3 * R });
+    release();
+    const statuses = (await Promise.all(pending)).map((r) => r.status).sort();
+    expect(statuses).toEqual([200, 200, 200, 429, 429, 429]);
+    expect(upstreamCalls).toBe(3);
+    // 이전 구현(요청 전에 '이미 넘었는가'만 확인)이었다면 여섯 요청 모두 업스트림에 갔다
+    expect(await getBudgetState(env, 'kp_victim')).toMatchObject({ spent: 3 * ACTUAL, reserved: 0 });
   });
 
-  it('Anthropic 스트림 패스스루: 바이트는 그대로, usage(캐시 토큰 포함)는 예산에 반영', async () => {
-    const env: Env = await makeEnv([['kp_anth', 'user-anth', 'anthropic']], { daily_budget_microcents: 1e9 });
+  it('usage가 없으면 예약액 전체로, 업스트림 오류면 0으로 정산한다', async () => {
+    const env = await makeEnv([], { daily_budget_microcents: 1e12 });
+    const R = reservationFor(env);
+    stubUpstream(okJson());
+    await app.request('/v1/chat/completions', openaiReq(msg), env);
+    expect(await getBudgetState(env, 'kp_victim')).toMatchObject({ spent: R, reserved: 0 });
+
+    vi.stubGlobal('fetch', async () => new Response('{"error":{}}', { status: 500 }));
+    const res = await app.request('/v1/chat/completions', openaiReq(msg), env);
+    expect(res.status).toBe(500);
+    expect(await getBudgetState(env, 'kp_victim')).toMatchObject({ spent: R, reserved: 0 });
+  });
+
+  it('OpenAI 요청에 최대 출력 토큰이 없으면 예산이 있는 키에만 max_completion_tokens를 넣는다', async () => {
+    const env = await makeEnv([], { daily_budget_microcents: 1e12 });
+    const sent = stubUpstream(okJson(USAGE));
+    await app.request('/v1/chat/completions', openaiReq({ messages: [{ role: 'user', content: 'hi' }] }), env);
+    expect(sent[0].max_completion_tokens).toBe(DEFAULT_MAX_OUTPUT_TOKENS);
+
+    const free = await makeEnv();
+    const sentFree = stubUpstream(okJson(USAGE));
+    await app.request('/v1/chat/completions', openaiReq({ messages: [{ role: 'user', content: 'hi' }] }), free);
+    expect(sentFree[0].max_completion_tokens).toBeUndefined();
+  });
+
+  it('출력 상한은 응답 개수(n)만큼 곱한다', () => {
+    const body: Record<string, unknown> = { max_tokens: 100, n: 3 };
+    expect(capOutputTokens('openai', body, {})).toBe(300);
+    expect(body.max_completion_tokens).toBeUndefined();
+    expect(capOutputTokens('anthropic', { max_tokens: 100 }, {})).toBe(100);
+  });
+
+  it('BUDGET 바인딩이 없으면 예산이 있는 키는 503이고 업스트림을 부르지 않는다 (fail-closed)', async () => {
+    const env = await makeEnv([], { daily_budget_microcents: 1e12, budgetBinding: false });
+    const sent = stubUpstream(okJson(USAGE));
+    const res = await app.request('/v1/chat/completions', openaiReq(msg), env);
+    expect(res.status).toBe(503);
+    expect((await res.json<any>()).error.type).toBe('budget_unavailable');
+    expect(sent.length).toBe(0);
+
+    // 예산이 없는 키는 바인딩 없이도 동작
+    const free = await makeEnv([], { budgetBinding: false });
+    stubUpstream(okJson(USAGE));
+    expect((await app.request('/v1/chat/completions', openaiReq(msg), free)).status).toBe(200);
+  });
+
+  it('예산이 없는 키는 카운터를 쓰지 않는다', async () => {
+    const env = await makeEnv();
+    stubUpstream(okJson(USAGE));
+    await app.request('/v1/chat/completions', openaiReq(msg), env);
+    expect((env.BUDGET as unknown as MemoryBudgetNamespace).fetchCount).toBe(0);
+  });
+
+  it('Anthropic 스트림 패스스루: 바이트는 그대로, usage(캐시 토큰 포함)로 정산한다', async () => {
+    const env: Env = await makeEnv([['kp_anth', 'user-anth', 'anthropic']], { daily_budget_microcents: 1e12 });
     const upstreamSse = [
       'event: message_start',
       `data: ${JSON.stringify({ type: 'message_start', message: { id: 'm', type: 'message', role: 'assistant', content: [], usage: { input_tokens: 100, cache_read_input_tokens: 900, output_tokens: 1 } } })}`,
@@ -356,11 +439,11 @@ describe('일일 예산 집행', () => {
     expect(await res.text()).toBe(upstreamSse);
     await exec.settle();
     // 입력 100+900, 출력 200, 기본 단가
-    expect((env.KEYS_KV as unknown as MemoryKV).store.get(spendKey('kp_anth'))).toBe(String(1000 * 15 * 100 + 200 * 75 * 100));
+    expect(await getBudgetState(env, 'kp_anth')).toMatchObject({ spent: 1000 * 15 * 100 + 200 * 75 * 100, reserved: 0 });
   });
 
-  it('OpenAI 스트림 + 예산: include_usage를 켜서 마지막 usage 청크로 비용을 센다', async () => {
-    const env = await makeEnv([], { daily_budget_microcents: 1e9 });
+  it('OpenAI 스트림 + 예산: include_usage를 켜서 마지막 usage 청크로 정산한다', async () => {
+    const env = await makeEnv([], { daily_budget_microcents: 1e12 });
     const sent = stubUpstream(
       () =>
         'data: {"id":"c","choices":[{"index":0,"delta":{"content":"네"}}]}\n\n' +
@@ -377,7 +460,7 @@ describe('일일 예산 집행', () => {
     await res.text();
     await exec.settle();
     expect(sent[0].stream_options).toEqual({ include_usage: true });
-    expect((env.KEYS_KV as unknown as MemoryKV).store.get(spendKey('kp_victim'))).toBe(String(10 * 15 * 100 + 20 * 75 * 100));
+    expect(await getBudgetState(env, 'kp_victim')).toMatchObject({ spent: 10 * 15 * 100 + 20 * 75 * 100, reserved: 0 });
   });
 
   it('예산이 없는 키의 스트림 요청은 본문을 바꾸지 않는다', async () => {
@@ -386,5 +469,32 @@ describe('일일 예산 집행', () => {
     const res = await app.request('/v1/chat/completions', openaiReq({ stream: true, messages: [{ role: 'user', content: 'hi' }] }), env);
     await res.text();
     expect(sent[0].stream_options).toBeUndefined();
+    expect(sent[0].max_completion_tokens).toBeUndefined();
+  });
+});
+
+describe('BudgetCounter (Durable Object)', () => {
+  const counter = () =>
+    new BudgetCounter({ storage: { get: async () => undefined, put: async () => {} }, blockConcurrencyWhile: (fn) => fn() });
+
+  it('사용액 + 예약 + 이번 금액이 한도를 넘으면 거절한다', () => {
+    const c = counter();
+    expect(c.apply({ op: 'reserve', day: '2026-12-25', amount: 60, limit: 100 })).toMatchObject({ ok: true, reserved: 60 });
+    expect(c.apply({ op: 'reserve', day: '2026-12-25', amount: 41, limit: 100 })).toMatchObject({ ok: false, reserved: 60 });
+    expect(c.apply({ op: 'settle', day: '2026-12-25', reserved: 60, actual: 30 })).toMatchObject({ spent: 30, reserved: 0 });
+    expect(c.apply({ op: 'reserve', day: '2026-12-25', amount: 70, limit: 100 })).toMatchObject({ ok: true });
+  });
+
+  it('날짜가 바뀌면 사용액과 예약을 0으로 시작하고, 전날 예약의 정산은 실제 비용만 더한다', () => {
+    const c = counter();
+    c.apply({ op: 'reserve', day: '2026-12-24', amount: 90, limit: 100 });
+    expect(c.apply({ op: 'reserve', day: '2026-12-25', amount: 90, limit: 100 })).toMatchObject({ ok: true, day: '2026-12-25', reserved: 90 });
+    expect(c.apply({ op: 'settle', day: '2026-12-24', reserved: 90, actual: 5 })).toMatchObject({ spent: 5, reserved: 90 });
+  });
+
+  it('잘못된 값은 거절한다', () => {
+    const c = counter();
+    expect(c.apply({ op: 'reserve', day: '2026-12-25', amount: -1, limit: 100 })).toBeNull();
+    expect(c.apply({ op: 'reserve', day: '', amount: 1, limit: 100 } as any)).toBeNull();
   });
 });

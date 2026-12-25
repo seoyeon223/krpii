@@ -50,6 +50,15 @@ name = "DEMO_RATE_LIMITER"
 namespace_id = "1002"
 simple = { limit = 10, period = 60 }
 
+# 가상키별 일일 예산 카운터 (lib/budget-counter.ts). 예산이 있는 키는 이 바인딩이 없으면 503
+[[durable_objects.bindings]]
+name = "BUDGET"
+class_name = "BudgetCounter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["BudgetCounter"]
+
 # 시크릿 (별도 등록 필요):
 # wrangler secret put KRPII_MASTER_KEY
 # wrangler secret put NER_API_KEY   (NER 서버를 쓸 때만)

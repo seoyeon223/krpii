@@ -7,6 +7,11 @@
  *               같은 길이의 '#'로 지운 뒤 보낸다 (SECURITY.md "NER 서버 위치" 참고).
  *   thorough  : balanced와 동일하게 동작한다.
  *
+ * NER 서버 장애 시 (balanced/thorough):
+ *   기본은 NerUnavailableError를 던져 요청을 거부한다 (fail-closed). 그대로 진행하면 이름·주소가
+ *   가려지지 않은 채 LLM으로 넘어가기 때문이다. 가상키에 ner_fail_open=true를 둔 경우에만
+ *   Stage 1 결과로 진행한다 (가용성 우선, 부분 fail-open).
+ *
  * Stage 3(LLM 폴백)을 두지 않은 이유:
  *   PII를 찾으려고 원문을 외부 LLM에 보내면, 막으려던 유출을 탐지 단계에서 일으키게 된다.
  *   같은 신뢰 경계 안의 로컬 모델이 아니라면 넣지 않는다. (SECURITY.md "Stage 3" 참고)
@@ -17,10 +22,30 @@ import { detectStage1 } from './stage1';
 
 export type DetectionMode = 'fast' | 'balanced' | 'thorough';
 
+export interface DetectOptions {
+  /** NER 실패 시 Stage 1 결과로 진행 (기본 false: 예외를 던져 요청을 막는다) */
+  nerFailOpen?: boolean;
+}
+
+/** balanced 모드에서 NER 서버를 쓸 수 없을 때. 핸들러는 503으로 응답한다. */
+export class NerUnavailableError extends Error {
+  constructor(cause: unknown) {
+    super(`NER service unavailable: ${String(cause)}`);
+    this.name = 'NerUnavailableError';
+  }
+}
+
+function onNerFailure(err: unknown, opts: DetectOptions): PiiMatch[] {
+  if (!opts.nerFailOpen) throw new NerUnavailableError(err);
+  console.error('NER service failed, degrading to Stage 1 (ner_fail_open):', String(err));
+  return [];
+}
+
 export async function detectPii(
   text: string,
   mode: DetectionMode,
   env: Env,
+  opts: DetectOptions = {},
 ): Promise<PiiMatch[]> {
   // Stage 1: 정규식 + 체크섬 (필수, 실패하면 예외 → 요청 실패)
   const stage1 = detectStage1(text);
@@ -29,15 +54,10 @@ export async function detectPii(
     return stage1;
   }
 
-  // Stage 2: 한국어 NER (이름, 주소, 기관)
-  // ⚠️ NER 서버 장애 시 Stage 1 결과만으로 진행한다 (부분 fail-open).
-  //    이 경우 인명·주소는 마스킹되지 않고 LLM으로 넘어간다. SECURITY.md에 명시.
+  // Stage 2: 한국어 NER (이름, 주소, 기관). 장애 시 기본은 요청 거부 (onNerFailure)
   // 데이터 최소화: Stage 1이 이미 찾은 번호류는 NER 서버로 보내지 않는다.
   // 같은 길이로 치환하므로 NER이 돌려준 오프셋은 원문에 그대로 쓸 수 있다.
-  const stage2 = await detectStage2NER(redactSpans(text, stage1), env).catch((err) => {
-    console.error('NER service failed, degrading to Stage 1:', String(err));
-    return [] as PiiMatch[];
-  });
+  const stage2 = await detectStage2NER(redactSpans(text, stage1), env).catch((err) => onNerFailure(err, opts));
 
   return mergeMatches([...stage1, ...stage2]);
 }
@@ -118,6 +138,7 @@ export async function detectMany(
   items: Array<{ text: string; deep: boolean }>,
   mode: DetectionMode,
   env: Env,
+  opts: DetectOptions = {},
 ): Promise<PiiMatch[][]> {
   const stage1 = items.map((it) => detectStage1(it.text));
   if (mode === 'fast') return stage1;
@@ -135,17 +156,14 @@ export async function detectMany(
     }
     if (cur.text.length > 0) cur.text += NER_JOIN;
     cur.parts.push({ idx, offset: cur.text.length });
-    cur.text += red; // 한 텍스트가 한도를 넘으면 NER 서버가 거절 → 아래 catch에서 Stage 1만 사용
+    cur.text += red; // 한 텍스트가 한도를 넘으면 NER 서버가 거절 → 아래 onNerFailure (기본: 요청 거부)
   });
   if (cur.parts.length > 0) batches.push(cur);
 
   const stage2: PiiMatch[][] = items.map(() => []);
   await Promise.all(
     batches.map(async (b) => {
-      const found = await detectStage2NER(b.text, env).catch((err) => {
-        console.error('NER service failed, degrading to Stage 1:', String(err));
-        return [] as PiiMatch[];
-      });
+      const found = await detectStage2NER(b.text, env).catch((err) => onNerFailure(err, opts));
       for (const m of found) {
         const part = b.parts.find((p) => p.offset <= m.start && m.end <= p.offset + items[p.idx].text.length);
         if (!part) continue; // 경계를 넘는 매치

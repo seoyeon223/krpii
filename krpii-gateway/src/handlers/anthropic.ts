@@ -10,7 +10,8 @@
 
 import { Hono } from 'hono';
 import type { Env, PiiMatch, RequestContext } from '../types';
-import { maskRequestBody, unmaskResponseBody } from '../lib/body';
+import { unmaskResponseBody } from '../lib/body';
+import { maskOrReject, reserveOrReject } from '../lib/guards';
 import { MaskingSession } from '../lib/masking';
 import { logAuditEvent } from '../lib/audit';
 import { authMiddleware } from '../middleware/auth';
@@ -52,13 +53,11 @@ anthropicRouter.post('/messages', async (c) => {
   // ─── 1) 요청 PII 마스킹 ───
   // 본문 전체(system, 텍스트, tool_result, 이전 턴 tool_use.input, document, 그 밖의 필드)를 검사한다.
   // 모든 텍스트가 세션 하나를 공유. 매핑은 메모리에만 존재.
+  // balanced 모드에서 NER을 쓸 수 없으면 503 (lib/guards.ts)
   const session = new MaskingSession();
-  const { matches: allMatches, unscanned } = await maskRequestBody(
-    body,
-    session,
-    ctx.virtual_key.detection_mode,
-    c.env,
-  );
+  const masked = await maskOrReject(c, ctx, body, session, model, 'anthropic');
+  if (masked instanceof Response) return masked;
+  const { matches: allMatches, unscanned } = masked;
   const scanHeaders: Record<string, string> = unscanned.length
     ? { 'X-KrPII-Unscanned': unscanned.join(',') }
     : {};
@@ -72,7 +71,9 @@ anthropicRouter.post('/messages', async (c) => {
   const downgradeStream = hadPii && isStream;
   if (downgradeStream) body.stream = false;
 
-  // ─── 3) Anthropic 호출 ───
+  // ─── 3) 예산 예약 → Anthropic 호출 ───
+  const overBudget = await reserveOrReject(c, ctx, body, model, 'anthropic');
+  if (overBudget) return overBudget;
   const upstreamRes = await fetch(`${ANTHROPIC_UPSTREAM}/v1/messages`, {
     method: 'POST',
     headers: {

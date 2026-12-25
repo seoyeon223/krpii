@@ -4,7 +4,7 @@
  */
 
 import type { AuditEvent, Env, PiiMatch, PiiSummaryEntry, RequestContext } from '../types';
-import { estimateCostMicrocents, recordSpend } from './budget';
+import { estimateCostMicrocents, settleBudget } from './budget';
 
 export function summarizePii(matches: PiiMatch[]): PiiSummaryEntry[] {
   const byType = new Map<string, { count: number; confSum: number }>();
@@ -34,13 +34,19 @@ export async function logAuditEvent(
     blocked_reason?: string;
   },
 ): Promise<void> {
-  // 응답 usage로 비용을 추정해 감사 로그에 남기고, 예산이 있는 키면 오늘 사용액에 더한다
+  // 응답 usage로 비용을 추정해 감사 로그에 남긴다
   const cost = estimateCostMicrocents(params.model, params.tokens_in, params.tokens_out, env);
-  if (cost !== null) {
+  // 예산 예약이 있으면 정산한다 (한 요청에 한 번).
+  //   업스트림 오류 응답 → 0, usage를 모름 → 예약액 전체 (적게 세는 쪽으로 틀리지 않게)
+  const reservation = ctx.budget_reservation;
+  if (reservation) {
+    ctx.budget_reservation = undefined;
+    const actual = params.status >= 400 ? 0 : (cost ?? reservation.amount);
     try {
-      await recordSpend(env, ctx.virtual_key, cost);
+      await settleBudget(env, reservation, actual);
     } catch (err) {
-      console.error('recordSpend failed', err);
+      // 정산에 실패하면 예약이 그날 끝까지 남는다 (한도가 일찍 닫히는 쪽)
+      console.error('settleBudget failed', err);
     }
   }
   const event: AuditEvent = {

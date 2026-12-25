@@ -13,3 +13,6 @@ import app from './app';
 registerStage1Wasm(wasmModule);
 
 export default app;
+
+// 가상키별 일일 예산 카운터 (wrangler.toml [[durable_objects.bindings]] BUDGET)
+export { BudgetCounter } from './lib/budget-counter';

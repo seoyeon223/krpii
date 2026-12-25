@@ -4,7 +4,9 @@
  * 흐름:
  *   1) 요청 본문 파싱 (messages 배열)
  *   2) 본문 전체에서 PII 탐지 → 마스킹 (lib/body.ts, 요청 전체가 MaskingSession 하나를 공유)
- *   3) block_on_pii=true 면 차단, 아니면 마스킹된 본문으로 OpenAI 호출
+ *      balanced 모드에서 NER을 쓸 수 없으면 503 (lib/guards.ts)
+ *   3) block_on_pii=true 면 차단
+ *   4) 예산이 있는 키는 최대 비용을 예약 (한도 초과 429), 마스킹된 본문으로 OpenAI 호출
  *   4) 응답:
  *      - 비스트리밍: JSON 받아서 unmask → 클라에 반환
  *      - 스트리밍: PII 있으면 비스트리밍으로 강등 (안전 우선) 또는 토큰 그대로 패스
@@ -13,7 +15,8 @@
 
 import { Hono } from 'hono';
 import type { Env, RequestContext } from '../types';
-import { maskRequestBody, unmaskResponseBody } from '../lib/body';
+import { unmaskResponseBody } from '../lib/body';
+import { maskOrReject, reserveOrReject } from '../lib/guards';
 import { MaskingSession } from '../lib/masking';
 import { logAuditEvent } from '../lib/audit';
 import { authMiddleware } from '../middleware/auth';
@@ -59,12 +62,9 @@ openaiRouter.post('/chat/completions', async (c) => {
   // 본문 전체(메시지 텍스트, role:tool 결과, 이전 턴 tool_calls 인자, 그 밖의 필드)를 검사한다.
   // 모든 텍스트가 세션 하나를 공유 → 요청 안에서 토큰이 겹치지 않음. 매핑은 메모리에만 존재.
   const session = new MaskingSession();
-  const { matches: allMatches, unscanned } = await maskRequestBody(
-    body,
-    session,
-    ctx.virtual_key.detection_mode,
-    c.env,
-  );
+  const masked = await maskOrReject(c, ctx, body, session, model, 'openai');
+  if (masked instanceof Response) return masked;
+  const { matches: allMatches, unscanned } = masked;
   const scanHeaders: Record<string, string> = unscanned.length
     ? { 'X-KrPII-Unscanned': unscanned.join(',') }
     : {};
@@ -101,7 +101,9 @@ openaiRouter.post('/chat/completions', async (c) => {
     body.stream_options = { ...(body.stream_options ?? {}), include_usage: true };
   }
 
-  // ─── 3) OpenAI 호출 ───
+  // ─── 3) 예산 예약 → OpenAI 호출 ───
+  const overBudget = await reserveOrReject(c, ctx, body, model, 'openai');
+  if (overBudget) return overBudget;
   const upstreamRes = await fetch(`${OPENAI_UPSTREAM}/v1/chat/completions`, {
     method: 'POST',
     headers: {
