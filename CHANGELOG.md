@@ -9,6 +9,7 @@
 
 ### Added
 - **내장 이름·주소 모델 (선택).** `npm run deploy:ner`로 배포하면 newmean-ai/pii small(Apache-2.0)이 Worker 안에서 돌아 NER 서버 없이 `balanced` 모드를 쓴다 (`src/index.builtin-ner.ts`, `lib/ner-local.ts`, `scripts/build-ner.mjs`). `NER_SERVICE_URL`이 있으면 지금처럼 서버를 쓰고, 기본 배포(`npm run deploy`)는 바뀌지 않는다
+- 내장 모델이 이미 검사한 텍스트의 결과를 재사용 (`lib/ner-cache.ts`). 해시와 위치만 isolate 메모리에 두고 가상키끼리 나누지 않는다. `KRPII_NER_CACHE=off`로 끌 수 있다
 - 이름으로 잘못 찾은 일반 단어 거르기 (`lib/name-filter.ts`), 의료·금융 도메인 규칙의 TypeScript판 (`lib/domain-rules.ts`)
 - 413 `ner_input_too_long`: 내장 모델이 한 요청에서 검사할 수 있는 길이를 넘은 경우
 - KLUE-NER 실제 문장으로 인명 탐지를 재는 스크립트 (`benchmark/klue/`)

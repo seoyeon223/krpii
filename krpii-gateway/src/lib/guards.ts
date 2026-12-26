@@ -39,6 +39,7 @@ export async function maskOrReject(
   try {
     return await maskRequestBody(body, session, ctx.virtual_key.detection_mode, c.env, {
       nerFailOpen: ctx.virtual_key.ner_fail_open === true,
+      cacheScope: ctx.virtual_key.id,
     });
   } catch (err) {
     if (!(err instanceof NerUnavailableError)) throw err;

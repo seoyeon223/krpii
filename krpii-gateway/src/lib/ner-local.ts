@@ -12,6 +12,7 @@
 import type { Env, PiiMatch } from '../types';
 import { detectDomainPatterns } from './domain-rules';
 import { isLikelyCommonWord } from './name-filter';
+import { clearNerCache, getCached, nerCacheKey, putCached } from './ner-cache';
 import { redactSpans } from './redact';
 
 /** SDK(src/ner-model/sdk.js)에서 쓰는 부분만 */
@@ -42,6 +43,7 @@ let loading: Promise<LocalRedactor> | null = null;
 export function registerLocalNer(source: LocalNerSource | null): void {
   registered = source;
   loading = null;
+  clearNerCache(); // 다른 모델의 결과를 쓰지 않는다
 }
 
 export function hasLocalNer(): boolean {
@@ -88,35 +90,50 @@ const MODEL_CONFIDENCE = 0.8;
 /** 모델이 가끔 주소로 찾는 금액 ("701,100원") */
 const AMOUNT = /^\s*\d[\d,.]*\s*원?\s*$/;
 
-/** `texts`는 Stage 1이 찾은 영역을 '#'로 지운 텍스트. 결과는 각 텍스트의 UTF-16 오프셋 */
-export async function detectLocalNer(texts: string[], env: Env): Promise<PiiMatch[][]> {
+/**
+ * `texts`는 Stage 1이 찾은 영역을 '#'로 지운 텍스트. 결과는 각 텍스트의 UTF-16 오프셋.
+ * `cacheScope`(가상키 ID)를 주면 같은 텍스트를 다시 검사하지 않는다 (lib/ner-cache.ts).
+ */
+export async function detectLocalNer(texts: string[], env: Env, cacheScope?: string): Promise<PiiMatch[][]> {
+  // 재사용할 수 있는 텍스트도 길이에 넣는다. 빼면 isolate가 바뀔 때마다 같은 요청이 됐다 안 됐다 한다
   const total = texts.reduce((n, t) => n + t.length, 0);
   const max = maxChars(env);
   if (total > max) throw new NerInputTooLongError(total, max);
-  const model = await load();
+  const scope = env.KRPII_NER_CACHE === 'off' ? undefined : cacheScope;
   const out: PiiMatch[][] = [];
-  for (const original of texts) {
-    // 규칙으로 찾은 번호를 먼저 지우면 모델 결과와 겹치지 않는다
-    const domain = detectDomainPatterns(original);
-    const text = redactSpans(original, domain);
-    const found: PiiMatch[] = [];
-    for (const s of await model.detect(text)) {
-      if (s.label === 'PERSON' && isLikelyCommonWord(text, s.start, s.end)) continue;
-      if (s.label === 'ADDRESS' && AMOUNT.test(text.slice(s.start, s.end))) continue;
-      for (const [start, end] of outsideRedacted(text, s.start, s.end)) {
-        found.push({
-          entity_type: s.label,
-          start,
-          end,
-          matched_text: text.slice(start, end),
-          confidence: MODEL_CONFIDENCE,
-          source: 'ner',
-        });
-      }
+  for (const text of texts) {
+    const key = scope === undefined ? null : await nerCacheKey(scope, text);
+    let matches = key === null ? undefined : getCached(key, text);
+    if (!matches) {
+      matches = await detectOne(text);
+      if (key !== null) putCached(key, matches);
     }
-    out.push([...domain, ...found]);
+    out.push(matches);
   }
   return out;
+}
+
+async function detectOne(original: string): Promise<PiiMatch[]> {
+  const model = await load();
+  // 규칙으로 찾은 번호를 먼저 지우면 모델 결과와 겹치지 않는다
+  const domain = detectDomainPatterns(original);
+  const text = redactSpans(original, domain);
+  const found: PiiMatch[] = [];
+  for (const s of await model.detect(text)) {
+    if (s.label === 'PERSON' && isLikelyCommonWord(text, s.start, s.end)) continue;
+    if (s.label === 'ADDRESS' && AMOUNT.test(text.slice(s.start, s.end))) continue;
+    for (const [start, end] of outsideRedacted(text, s.start, s.end)) {
+      found.push({
+        entity_type: s.label,
+        start,
+        end,
+        matched_text: text.slice(start, end),
+        confidence: MODEL_CONFIDENCE,
+        source: 'ner',
+      });
+    }
+  }
+  return [...domain, ...found];
 }
 
 /**
