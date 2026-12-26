@@ -7,6 +7,12 @@
 
 ## [Unreleased]
 
+### Added
+- **내장 이름·주소 모델 (선택).** `npm run deploy:ner`로 배포하면 newmean-ai/pii small(Apache-2.0)이 Worker 안에서 돌아 NER 서버 없이 `balanced` 모드를 쓴다 (`src/index.builtin-ner.ts`, `lib/ner-local.ts`, `scripts/build-ner.mjs`). `NER_SERVICE_URL`이 있으면 지금처럼 서버를 쓰고, 기본 배포(`npm run deploy`)는 바뀌지 않는다
+- 이름으로 잘못 찾은 일반 단어 거르기 (`lib/name-filter.ts`), 의료·금융 도메인 규칙의 TypeScript판 (`lib/domain-rules.ts`)
+- 413 `ner_input_too_long`: 내장 모델이 한 요청에서 검사할 수 있는 길이를 넘은 경우
+- KLUE-NER 실제 문장으로 인명 탐지를 재는 스크립트 (`benchmark/klue/`)
+
 ### Security
 - **NER 장애 시 fail-closed.** balanced 모드에서 NER이 실패하면 Stage 1 결과만으로 진행해 이름·주소가 그대로 나가던 문제. 기본은 503 `ner_unavailable`(업스트림 호출 없음), 키별 `ner_fail_open`으로 예전 동작 선택 (`lib/detection.ts`, `lib/guards.ts`, `create-vkey.mjs --ner-fail-open`). NER 서버도 모델 오류를 200 대신 503으로 알림 (`krpii-ner/app/main.py`)
 - **일일 예산 하드 한도.** 사용액이 이미 한도를 넘었는지만 보던 소프트 한도(동시 요청이 함께 통과, KV 합산 누락)를 Durable Object `BudgetCounter`의 예약·정산으로 교체. 업스트림 호출 전에 최대 비용을 예약하고, 응답 후 실제 비용으로 정산. OpenAI 요청에 출력 상한이 없으면 예산 키에만 `max_completion_tokens` 주입. `BUDGET` 바인딩이 없으면 예산 키는 503 (`lib/budget.ts`, `lib/budget-counter.ts`, `wrangler.toml`)

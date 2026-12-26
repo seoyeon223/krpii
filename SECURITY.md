@@ -21,7 +21,8 @@ KrPII Gateway의 보안 모델, 위협 모델, 직접 점검한 결과를 정리
     ├─ 가상키 인증 (Bearer kp_xxx) → KEYS_KV에서 메타데이터 조회
     ├─ 봉투 복호화 → 실제 LLM 키 (메모리에서만)
     ├─ Stage 1: Rust/WASM 정규식 + 체크섬 (Worker 안에서 처리)
-    ├─ Stage 2 (balanced 모드만): Stage 1 영역을 ###로 지운 텍스트 → NER 서버
+    ├─ Stage 2 (balanced 모드만): Stage 1 영역을 ###로 지운 텍스트 → NER 서버,
+    │          또는 내장 모델 (Worker 안에서 처리, 외부 전송 없음)
     ├─ 마스킹: 요청당 MaskingSession 1개, 토큰 ${TYPE_NNN}
     │          매핑(토큰→원본)은 Worker 메모리에만 존재
     ↓ TLS — 마스킹된 텍스트
@@ -136,7 +137,16 @@ v0.1.0 문서는 "thorough 모드 = Stage 3 LLM 폴백, 최대 정확도"라고 
 
 Stage 1 영역을 지우고 보내도 정확도는 떨어지지 않았다. 오히려 인명 재현율이 62.5% → 69.1%로 올랐다(숫자열이 모델을 덜 헷갈리게 함, [benchmark](./benchmark/README.md)).
 
-**한국 밖으로 텍스트가 나가면 안 되는 환경**에서는 `fast` 모드만 쓰거나, `krpii-ner` 이미지를 국내 리전(AWS 서울, NCP 등)에 직접 띄우고 `NER_SERVICE_URL`을 바꾼다.
+**한국 밖으로 텍스트가 나가면 안 되는 환경**에서는 `fast` 모드를 쓰거나, 내장 모델(아래)을 쓰거나, `krpii-ner` 이미지를 국내 리전(AWS 서울, NCP 등)에 직접 띄우고 `NER_SERVICE_URL`을 바꾼다.
+
+### 내장 모델 — Stage 2를 Worker 안에서 처리
+
+`npm run deploy:ner`로 배포하면 이름·주소 모델(newmean-ai/pii small)이 Worker 안에서 돈다. 탐지를 위해 텍스트를 다른 서버로 보내지 않는다. Worker 자체가 어느 나라에서 도는지는 별개 문제다(다음 절).
+
+- **공급망**: SDK는 npm 정확한 버전과 lockfile 해시로, 모델·토크나이저는 SDK에 적힌 SHA-256으로 빌드 때 확인한다(`scripts/build-ner.mjs`). SDK는 WASM을 실행 중에 컴파일하는데 Workers가 이를 막으므로, 그 부분만 바꾼 사본을 빌드 때 만든다. 바꿀 자리를 정확히 한 번 찾지 못하면 빌드가 실패한다.
+- **fail-closed**: 모델을 올리지 못하면 503. CPU 한도에 걸릴 만큼 긴 요청(기본 30,000자 초과)은 검사하지 않고 413으로 거절한다. `ner_fail_open` 키는 두 경우 모두 Stage 1만으로 진행한다.
+- **일반 단어 거르기**(`lib/name-filter.ts`)는 가리지 않는 쪽으로 움직이므로 좁게 잡았다. 실제 이름으로도 쓰이는 말은 목록에 넣지 않았고, KLUE 문장에서 이 필터 때문에 놓친 이름은 없었다.
+- **남은 위험**: 실제 문장에서는 NER 서버보다 이름을 더 놓친다([측정](./benchmark/README.md#실제-문장으로-재기--klue)).
 
 ### Cloudflare 쪽 데이터 위치
 

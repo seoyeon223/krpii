@@ -6,8 +6,11 @@
   "type": "module",
   "scripts": {
     "build:wasm": "wasm-pack build ../krpii-detect --release --target web --out-dir ../krpii-gateway/src/wasm --out-name krpii_detect --no-pack -- --features wasm",
+    "build:ner": "node scripts/build-ner.mjs",
     "dev": "wrangler dev",
+    "dev:ner": "npm run build:ner && wrangler dev src/index.builtin-ner.ts",
     "deploy": "wrangler deploy",
+    "deploy:ner": "npm run build:ner && wrangler deploy src/index.builtin-ner.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
@@ -17,6 +20,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261214.1",
+    "@newmean-ai/pii": "1.7.3",
     "@types/node": "^22.20.8",
     "fast-check": "^3.23.2",
     "typescript": "^5.6.0",

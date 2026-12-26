@@ -15,7 +15,8 @@ command = "npm run build:wasm"
 [vars]
 KRPII_VERSION = "0.2.0-oss"
 LOG_LEVEL = "info"
-# Stage 2 NER 서버를 쓸 때만 설정 (balanced 모드). 비워두면 Stage 1만 동작.
+# Stage 2(이름·주소, balanced 모드)를 NER 서버로 할 때만 설정. 서버 대신 내장 모델을 쓰려면
+# 비워 두고 `npm run deploy:ner`로 배포한다. 둘 다 없으면 balanced 키는 503.
 # NER_SERVICE_URL = "https://krpii-ner.example.com"
 # 일일 예산(daily_budget_microcents) 비용 추정용 가격표 (선택, lib/budget.ts)
 # USD / 100만 토큰 [입력, 출력]. 키는 모델 이름 접두사(가장 긴 것이 우선), "*"는 기본값.

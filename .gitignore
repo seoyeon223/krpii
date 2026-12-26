@@ -88,3 +88,6 @@ PROGRESS.md
 TODO.md
 NOTES.md
 private/
+
+# 내장 NER 모델 (npm run build:ner 산출물)
+krpii-gateway/src/ner-model/

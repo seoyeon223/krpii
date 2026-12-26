@@ -91,17 +91,20 @@ jobs:
           cache-dependency-path: krpii-gateway/package-lock.json
       - run: npm ci
       - run: npm run build:wasm
+      # 내장 이름·주소 모델: 고정 버전을 받아 SHA-256을 확인한다
+      - run: npm run build:ner
       - run: npm run typecheck
       - run: npm test
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
-      - name: Benchmark is reproducible (dataset + Stage 1 predictions)
+      - name: Benchmark is reproducible (dataset + Stage 1 + built-in model predictions)
         working-directory: .
         run: |
           python benchmark/generate_dataset.py
           node benchmark/run_stage1.mjs
-          git diff --exit-code benchmark/data/dataset.jsonl benchmark/results/preds_stage1.jsonl
+          node benchmark/run_ner_local.mjs
+          git diff --exit-code benchmark/data/dataset.jsonl benchmark/results/preds_stage1.jsonl benchmark/results/preds_stage1_ner_local.jsonl
 
   # ─── NER 서버 (모델 없이 도는 순수 로직 테스트) ───
   ner:
