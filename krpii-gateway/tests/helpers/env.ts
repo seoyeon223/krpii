@@ -1,7 +1,7 @@
 /** 핸들러 테스트용 메모리 환경 (KV·D1 mock, 가상키 발급). 업스트림은 각 테스트에서 fetch를 stub한다. */
 import { BudgetCounter } from '../../src/lib/budget-counter';
 import { encryptEnvelope } from '../../src/lib/crypto';
-import type { Env, VirtualKey } from '../../src/types';
+import type { Env, Upstream, VirtualKey } from '../../src/types';
 
 function b64(bytes: Uint8Array): string {
   let s = '';
@@ -68,7 +68,7 @@ export class MemoryBudgetNamespace {
 }
 
 export async function makeEnv(
-  extra: Array<[string, string, 'openai' | 'anthropic']> = [],
+  extra: Array<[string, string, Upstream]> = [],
   opts: {
     block_on_pii?: boolean;
     daily_budget_microcents?: number | null;
@@ -81,7 +81,7 @@ export async function makeEnv(
 ): Promise<Env> {
   const master = b64(crypto.getRandomValues(new Uint8Array(32)));
   const keys = new MemoryKV();
-  const tenants: Array<[string, string, 'openai' | 'anthropic']> = [
+  const tenants: Array<[string, string, Upstream]> = [
     ['kp_victim', 'user-victim', 'openai'],
     ['kp_attacker', 'user-attacker', 'openai'],
     ...extra,

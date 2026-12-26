@@ -9,7 +9,7 @@
  */
 
 import { Hono } from 'hono';
-import type { Env, PiiMatch, RequestContext } from '../types';
+import type { Env, PiiMatch, RequestContext, Upstream } from '../types';
 import { unmaskResponseBody } from '../lib/body';
 import { maskOrReject, reserveOrReject } from '../lib/guards';
 import { MaskingSession } from '../lib/masking';
@@ -160,7 +160,7 @@ async function maybeBlock(
   ctx: RequestContext,
   model: string | null,
   matches: PiiMatch[],
-  upstream: 'openai' | 'anthropic',
+  upstream: Upstream,
 ): Promise<Response | null> {
   if (!ctx.virtual_key.block_on_pii) return null;
   await logAuditEvent(c.env, ctx, {

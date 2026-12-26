@@ -105,7 +105,7 @@ node -p "require('./vkey.json').id"   # kp_... ← 클라이언트에 줄 가상
 rm vkey.json
 ```
 
-- `--upstream`: `openai` 또는 `anthropic`
+- `--upstream`: `openai`, `anthropic`, `gemini`. `REAL_KEY`에는 그 제공자의 키를 넣습니다
 - `--mode`: `fast`(Stage 1만) 또는 `balanced`(NER 포함, 3단계 필요)
 - 차단 모드를 쓰려면 JSON의 `block_on_pii`를 `true`로 바꾸세요
 
@@ -116,6 +116,11 @@ curl https://krpii-gateway.<your-subdomain>.workers.dev/v1/chat/completions \
   -H "Authorization: Bearer kp_..." -H "Content-Type: application/json" \
   -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"환자 800101-1000008 진료 요약 양식 만들어줘"}]}'
 ```
+
+Gemini 가상키도 주소와 형식이 같고 `model`만 Gemini 모델 이름(예: `gemini-3.8-flash`)으로 바꿉니다. 게이트웨이가 Google의 [OpenAI 호환 API](https://ai.google.dev/gemini-api/docs/openai)로 보냅니다.
+
+- 무료 등급 키로 보낸 내용은 Google의 제품 개선에 쓰입니다([가격표](https://ai.google.dev/gemini-api/docs/pricing)). 실제 개인정보를 다룬다면 결제가 켜진 프로젝트의 키를 쓰세요.
+- 예산이 있는 키는 최대 출력 토큰이 없는 요청에 4096을 넣습니다. Gemini 모델은 사고(thinking)에도 이 토큰을 쓰므로 답변이 잘리면 요청의 `max_completion_tokens`나 `KRPII_DEFAULT_MAX_OUTPUT_TOKENS`를 올리세요.
 
 Anthropic 가상키는 `base_url=https://krpii-gateway.<your-subdomain>.workers.dev`, `POST /v1/messages`로 호출합니다.
 

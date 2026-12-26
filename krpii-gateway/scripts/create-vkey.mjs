@@ -7,6 +7,8 @@
  *   npx wrangler kv key put --binding=KEYS_KV "vkey:$(node -p "require('./vkey.json').id")" "$(cat vkey.json)" --remote
  *   rm vkey.json
  *
+ * --upstream: openai(기본), anthropic, gemini. REAL_KEY에는 해당 제공자의 API 키를 넣는다.
+ *
  * --ner-fail-open: balanced 모드에서 NER 서버가 실패해도 Stage 1 결과로 진행한다(이름·주소가 가려지지 않은 채
  *   나갈 수 있음). 주지 않으면 NER 장애 시 503으로 막는다(기본).
  *
@@ -73,8 +75,8 @@ if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith
     console.error('KRPII_MASTER_KEY 와 REAL_KEY 환경변수가 필요합니다.');
     process.exit(1);
   }
-  if (!['openai', 'anthropic'].includes(values.upstream)) {
-    console.error('--upstream 은 openai 또는 anthropic');
+  if (!['openai', 'anthropic', 'gemini'].includes(values.upstream)) {
+    console.error('--upstream 은 openai, anthropic, gemini 중 하나');
     process.exit(1);
   }
   const vk = await createVirtualKey({

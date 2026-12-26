@@ -3,7 +3,7 @@
  * ⚠️ 절대 PII 원본 값을 D1에 저장하지 않는다.
  */
 
-import type { AuditEvent, Env, PiiMatch, PiiSummaryEntry, RequestContext } from '../types';
+import type { AuditEvent, Env, PiiMatch, PiiSummaryEntry, RequestContext, Upstream } from '../types';
 import { estimateCostMicrocents, settleBudget } from './budget';
 
 export function summarizePii(matches: PiiMatch[]): PiiSummaryEntry[] {
@@ -25,7 +25,7 @@ export async function logAuditEvent(
   env: Env,
   ctx: RequestContext,
   params: {
-    upstream: 'openai' | 'anthropic';
+    upstream: Upstream;
     model: string | null;
     matches: PiiMatch[];
     tokens_in?: number;

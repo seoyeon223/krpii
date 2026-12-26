@@ -1,6 +1,6 @@
 # krpii-gateway
 
-OpenAI/Anthropic API 앞단에서 한국 PII를 마스킹하는 Cloudflare Workers 프록시 (Hono).
+OpenAI/Anthropic/Gemini API 앞단에서 한국 PII를 마스킹하는 Cloudflare Workers 프록시 (Hono).
 탐지는 [`krpii-detect`](../krpii-detect)(Rust)를 WASM으로 빌드해서 한다.
 
 ## 사용 (클라이언트 입장)
@@ -21,8 +21,8 @@ client = Anthropic(
 
 | 경로 | 설명 |
 |---|---|
-| `POST /v1/chat/completions` | OpenAI 호환 |
-| `GET /v1/models` | OpenAI 호환 (패스스루) |
+| `POST /v1/chat/completions` | OpenAI 호환 (`openai`·`gemini` 가상키) |
+| `GET /v1/models` | OpenAI 호환 (패스스루, `openai`·`gemini` 가상키) |
 | `POST /v1/messages` | Anthropic 호환 |
 | `POST /demo/detect` | LLM 호출 없이 마스킹 결과만 (`X-Demo-Key: krpii-demo-2026`) |
 | `GET /health` | 헬스 체크 |
@@ -85,6 +85,7 @@ node scripts/demo.mjs
 | `tests/isolation.test.ts` | 토큰 복원 격리 재현 테스트 |
 | `tests/tool-scan.test.ts` | 도구 호출 경로(tool_result, 도구 인자) 검사 |
 | `tests/properties.test.ts` | 속성 테스트 (fast-check) |
+| `tests/gemini.test.ts` | Gemini 업스트림 (주소·키, 마스킹, 사고 토큰 비용) |
 | `tests/hardening.test.ts` | 데모 rate limit, Anthropic 스트림 형식, 일일 예산 |
 
 ## 라이선스

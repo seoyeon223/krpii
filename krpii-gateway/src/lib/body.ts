@@ -22,6 +22,8 @@
  *     정해진 필드에 있고 값 전체가 base64 모양일 때만 건너뛴다. `data:`로 시작하는 글은 검사한다.
  *   - `thinking` 블록 — 서명(signature)이 붙어 있어 고치면 API가 거절한다.
  *     모델이 만든 내용이고 응답 복원도 하지 않으므로 원본 PII가 들어 있지 않다.
+ *   - Gemini `thought_signature` — 모델이 암호화해 준 값이라 한 글자라도 바뀌면 다음 요청이 거절된다.
+ *     `extra_content.google` 안에 있고 값 전체가 서명 모양일 때만 건너뛴다.
  */
 
 import type { Env, PiiMatch } from '../types';
@@ -42,6 +44,8 @@ const FREE_FORM_KEYS = new Set(['input', 'arguments', 'metadata']);
 const DATA_URL_KEYS = new Set(['url', 'image_url', 'file_data']);
 const DATA_URL = /^data:([\w.+-]+\/[\w.+-]+)(?:;[\w.-]+=[\w.-]+)*;base64,[A-Za-z0-9+/\s]*={0,2}\s*$/;
 const BASE64 = /^[A-Za-z0-9+/\s]+={0,2}\s*$/;
+/** Gemini 서명 모양. 공백이 있거나 숫자뿐인 값(주민번호·카드번호 등)은 서명으로 보지 않는다 */
+const THOUGHT_SIGNATURE = /^(?=.*[A-Za-z])[A-Za-z0-9+/_-]{16,}={0,2}$/;
 const MEDIA_LABEL = /^[\w.+-]+(?:\/[\w.+-]+)?$/;
 
 interface Leaf {
@@ -82,6 +86,17 @@ export function planBody(body: unknown): BodyPlan {
   return plan;
 }
 
+/** Gemini가 도구 호출·메시지에 붙이는 `extra_content: { google: { thought_signature } }`인지 */
+function hasGeminiSignature(key: string, value: unknown): value is { google: Obj } {
+  return (
+    key === 'extra_content' &&
+    isObj(value) &&
+    isObj(value.google) &&
+    typeof value.google.thought_signature === 'string' &&
+    THOUGHT_SIGNATURE.test(value.google.thought_signature)
+  );
+}
+
 function visit(
   parent: Obj | unknown[],
   key: string | number,
@@ -100,6 +115,14 @@ function visit(
     if (key === 'name' && typeof value === 'string' && !('role' in parent)) return;
     if (parent.type === 'thinking' || parent.type === 'redacted_thinking') {
       plan.unscanned.add('thinking');
+      return;
+    }
+    if (hasGeminiSignature(key, value)) {
+      plan.unscanned.add('thought_signature');
+      const { thought_signature: _signature, ...google } = value.google;
+      // 서명만 빼고 나머지 필드는 그대로 검사한다. 가려진 값은 원래 객체에 써야 하므로 키별로 방문한다
+      for (const [k, v] of Object.entries(value)) if (k !== 'google') visit(value, k, v, deep, false, plan);
+      for (const [k, v] of Object.entries(google)) visit(value.google, k, v, deep, false, plan);
       return;
     }
     const bin = binaryKind(parent, key, value);

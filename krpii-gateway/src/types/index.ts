@@ -55,11 +55,14 @@ export interface MaskResult {
   matches: PiiMatch[];
 }
 
+/** 업스트림 제공자. gemini는 Google의 OpenAI 호환 API를 쓰므로 클라이언트는 OpenAI 형식으로 호출한다 */
+export type Upstream = 'openai' | 'anthropic' | 'gemini';
+
 /** 가상키 정보 (KV에서 조회) */
 export interface VirtualKey {
   id: string;
   user_id: string;
-  upstream: 'openai' | 'anthropic';
+  upstream: Upstream;
   encrypted_real_key: string;   // 봉투 암호화된 진짜 키
   detection_mode: 'fast' | 'balanced' | 'thorough';
   block_on_pii: boolean;
@@ -81,7 +84,7 @@ export interface AuditEvent {
   virtual_key_id: string;
   request_id: string;
   ts: number;
-  upstream: 'openai' | 'anthropic';
+  upstream: Upstream;
   model: string | null;
   pii_summary: PiiSummaryEntry[];
   tokens_in: number | null;

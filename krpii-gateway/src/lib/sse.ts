@@ -7,6 +7,8 @@
  *   일일 예산과 감사 로그의 토큰 수를 스트리밍 요청에서도 채우기 위해 쓴다.
  */
 
+import type { Upstream } from '../types';
+
 function event(name: string, data: unknown): string {
   return `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
 }
@@ -111,13 +113,27 @@ export function anthropicTokensIn(usage: any): number | undefined {
   return parts.length ? parts.reduce((a, b) => a + b, 0) : undefined;
 }
 
+/**
+ * OpenAI 형식 usage의 출력 토큰.
+ * Gemini의 OpenAI 호환 응답은 completion_tokens에 사고(thinking) 토큰이 빠지고 total_tokens에만 들어가는
+ * 경우가 있는데, 사고 토큰도 출력 단가로 과금된다. 그래서 total - prompt와 비교해 큰 쪽을 쓴다.
+ */
+export function openaiTokensOut(upstream: Upstream, usage: any): number | undefined {
+  const out = typeof usage?.completion_tokens === 'number' ? usage.completion_tokens : undefined;
+  if (upstream !== 'gemini' || typeof usage?.total_tokens !== 'number' || typeof usage?.prompt_tokens !== 'number') {
+    return out;
+  }
+  return Math.max(out ?? 0, usage.total_tokens - usage.prompt_tokens);
+}
+
 /** SSE 한 줄의 data JSON에서 usage를 읽어 acc에 반영 */
-function readUsage(upstream: 'openai' | 'anthropic', data: any, acc: StreamUsage) {
+function readUsage(upstream: Upstream, data: any, acc: StreamUsage) {
   if (!data || typeof data !== 'object') return;
-  if (upstream === 'openai') {
+  if (upstream !== 'anthropic') {
     if (data.usage && typeof data.usage === 'object') {
       if (typeof data.usage.prompt_tokens === 'number') acc.tokens_in = data.usage.prompt_tokens;
-      if (typeof data.usage.completion_tokens === 'number') acc.tokens_out = data.usage.completion_tokens;
+      const tout = openaiTokensOut(upstream, data.usage);
+      if (tout !== undefined) acc.tokens_out = tout;
     }
     return;
   }
@@ -135,7 +151,7 @@ function readUsage(upstream: 'openai' | 'anthropic', data: any, acc: StreamUsage
  */
 export function observeSseUsage(
   body: ReadableStream<Uint8Array>,
-  upstream: 'openai' | 'anthropic',
+  upstream: Upstream,
   onDone: (usage: StreamUsage) => Promise<void>,
 ): [ReadableStream<Uint8Array>, Promise<void>] {
   const decoder = new TextDecoder();

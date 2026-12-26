@@ -1,5 +1,5 @@
 /**
- * 업스트림을 부르기 전에 요청을 막는 검사 두 가지 (OpenAI·Anthropic 핸들러 공통).
+ * 업스트림을 부르기 전에 요청을 막는 검사 두 가지 (OpenAI·Gemini·Anthropic 핸들러 공통).
  *
  *   maskOrReject    : 본문 마스킹. balanced 모드에서 NER을 쓸 수 없으면 503 (fail-closed),
  *                     내장 모델이 한 요청에서 검사할 수 있는 길이를 넘으면 413
@@ -7,7 +7,7 @@
  */
 
 import type { Context } from 'hono';
-import type { Env, RequestContext } from '../types';
+import type { Env, RequestContext, Upstream } from '../types';
 import { logAuditEvent } from './audit';
 import { maskRequestBody, type MaskBodyResult } from './body';
 import {
@@ -21,7 +21,6 @@ import { NerUnavailableError } from './detection';
 import type { MaskingSession } from './masking';
 import { NerInputTooLongError } from './ner-local';
 
-type Upstream = 'openai' | 'anthropic';
 type Ctx = Context<{ Bindings: Env; Variables: { ctx: RequestContext; realKey: string } }>;
 
 function errorResponse(c: Ctx, status: 413 | 429 | 503, type: string, message: string): Response {

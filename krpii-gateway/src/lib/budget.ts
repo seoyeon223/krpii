@@ -15,7 +15,7 @@
  *
  * 최대 비용 (estimateMaxCostMicrocents):
  *   - 입력: 보낼 본문의 UTF-8 바이트 수 + 여유분. 토큰 하나는 1바이트 이상이므로 바이트 수가 상한이다.
- *   - 출력: 요청의 최대 출력 토큰. OpenAI 요청에 값이 없으면 예산이 있는 키에 한해
+ *   - 출력: 요청의 최대 출력 토큰. OpenAI·Gemini 요청에 값이 없으면 예산이 있는 키에 한해
  *     max_completion_tokens를 기본값으로 넣어 상한을 만든다. n(응답 개수)만큼 곱한다.
  *
  * 남는 한계:
@@ -24,7 +24,7 @@
  *   - 정산 전에 Worker가 끝나면 예약이 그날 끝까지 남는다 (한도가 일찍 닫히는 쪽).
  */
 
-import type { Env, VirtualKey } from '../types';
+import type { Env, Upstream, VirtualKey } from '../types';
 import type { BudgetOp, BudgetState, ReserveResult } from './budget-counter';
 
 /** [입력, 출력] USD / 100만 토큰 */
@@ -109,11 +109,11 @@ function positiveInt(v: unknown): number | undefined {
 }
 
 /**
- * 요청의 최대 출력 토큰을 정하고, OpenAI 요청에 값이 없으면 본문에 넣는다 (예산이 있는 키만 호출).
+ * 요청의 최대 출력 토큰을 정하고, OpenAI·Gemini 요청에 값이 없으면 본문에 넣는다 (예산이 있는 키만 호출).
  * 반환값은 이 요청이 만들 수 있는 출력 토큰의 상한 (응답 개수 n 반영).
  */
 export function capOutputTokens(
-  upstream: 'openai' | 'anthropic',
+  upstream: Upstream,
   body: Record<string, unknown>,
   env: Pick<Env, 'KRPII_DEFAULT_MAX_OUTPUT_TOKENS'>,
 ): number {

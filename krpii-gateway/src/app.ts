@@ -10,7 +10,7 @@
  *   GET  /demo                      데모 안내
  *   POST /demo/detect               PII 탐지·마스킹 데모 (LLM 호출 X, 인증 단순)
  *
- *   POST /v1/chat/completions       OpenAI 호환 (가상키 인증)
+ *   POST /v1/chat/completions       OpenAI 호환 (가상키 인증. gemini 키도 이 경로)
  *   GET  /v1/models                 OpenAI 호환
  *   POST /v1/messages               Anthropic 호환
  */
