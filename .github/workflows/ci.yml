@@ -105,6 +105,13 @@ jobs:
           node benchmark/run_stage1.mjs
           node benchmark/run_ner_local.mjs
           git diff --exit-code benchmark/data/dataset.jsonl benchmark/results/preds_stage1.jsonl benchmark/results/preds_stage1_ner_local.jsonl
+      # 웹페이지는 위에서 만든 WASM과 모델을 그대로 쓴다
+      - name: Web page (test, build)
+        working-directory: krpii-web
+        run: |
+          npm ci
+          npm test
+          npm run build
 
   # ─── NER 서버 (모델 없이 도는 순수 로직 테스트) ───
   ner:
