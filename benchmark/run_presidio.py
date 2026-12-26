@@ -2,16 +2,16 @@
 Microsoft Presidio 비교 예측 생성.
 
 두 가지 설정을 돌린다:
-  presidio_default : AnalyzerEngine() 기본값 (language="en", en_core_web_lg).
-                     "그냥 설치해서 쓰면" 얻는 결과.
-  presidio_kr      : 기본값 + Presidio에 포함된 한국 인식기
-                     (KrRrn/KrFrn/KrBrn/KrPassport/KrDriverLicense)를 직접 등록.
-                     Presidio로 한국 PII를 잡으려고 최선을 다한 설정.
+  presidio_default : AnalyzerEngine() 기본값 (language="en", en_core_web_lg). "그냥 설치해서 쓰면" 얻는 결과.
+  presidio_ko      : 한국어 spaCy 모델(ko_core_news_lg)로 이름·주소를 찾고, Presidio에 포함된 한국 인식기 5종과
+                     전화 지역 KR을 켠 설정. 코드를 새로 만들지 않고 한국어용으로 맞출 수 있는 최선.
 
-Presidio 쪽 한국어 spaCy 모델(ko_core_news_*)은 쓰지 않았다. 그 경우 인명/주소 결과는 달라질 수 있다.
+ko_core_news_lg는 KLUE로도 학습됐다. KLUE 결과는 이 설정에 유리하다.
 
-    pip install presidio-analyzer && python -m spacy download en_core_web_lg
-    python benchmark/run_presidio.py
+    pip install presidio-analyzer
+    python -m spacy download en_core_web_lg && python -m spacy download ko_core_news_lg
+    python benchmark/run_presidio.py                                    # results/ 에 두 설정 모두
+    python benchmark/run_presidio.py 문장.jsonl 예측.jsonl [ko|default]  # 다른 문장, 설정 하나
 """
 
 from __future__ import annotations
@@ -20,13 +20,18 @@ import json
 import sys
 from pathlib import Path
 
-from presidio_analyzer import AnalyzerEngine
+from presidio_analyzer import AnalyzerEngine, RecognizerRegistry
+from presidio_analyzer.nlp_engine import NlpEngineProvider
 from presidio_analyzer.predefined_recognizers import (
+    CreditCardRecognizer,
+    EmailRecognizer,
     KrBrnRecognizer,
     KrDriverLicenseRecognizer,
     KrFrnRecognizer,
     KrPassportRecognizer,
     KrRrnRecognizer,
+    PhoneRecognizer,
+    SpacyRecognizer,
 )
 
 HERE = Path(__file__).parent
@@ -49,35 +54,54 @@ TYPE_MAP = {
 }
 
 
-def build(kr: bool) -> AnalyzerEngine:
-    engine = AnalyzerEngine()
-    if kr:
-        for cls in (KrRrnRecognizer, KrFrnRecognizer, KrBrnRecognizer,
-                    KrPassportRecognizer, KrDriverLicenseRecognizer):
-            engine.registry.add_recognizer(cls(supported_language="en"))
-    return engine
+def build_ko() -> AnalyzerEngine:
+    nlp = NlpEngineProvider(nlp_configuration={
+        "nlp_engine_name": "spacy",
+        "models": [{"lang_code": "ko", "model_name": "ko_core_news_lg"}],
+        "ner_model_configuration": {
+            "model_to_presidio_entity_mapping": {
+                "PS": "PERSON", "LC": "LOCATION", "OG": "ORGANIZATION", "DT": "DATE_TIME", "TI": "DATE_TIME",
+            },
+            "labels_to_ignore": ["QT"],
+            "low_score_entity_names": [],
+        },
+    }).create_engine()
+    registry = RecognizerRegistry(supported_languages=["ko"])
+    for cls in (KrRrnRecognizer, KrFrnRecognizer, KrBrnRecognizer, KrPassportRecognizer,
+                KrDriverLicenseRecognizer, EmailRecognizer, CreditCardRecognizer):
+        registry.add_recognizer(cls(supported_language="ko"))
+    registry.add_recognizer(PhoneRecognizer(supported_language="ko", supported_regions=("KR",)))
+    registry.add_recognizer(SpacyRecognizer(
+        supported_language="ko", supported_entities=["PERSON", "LOCATION", "ORGANIZATION", "DATE_TIME"]))
+    return AnalyzerEngine(registry=registry, nlp_engine=nlp, supported_languages=["ko"])
 
 
-def run(name: str, engine: AnalyzerEngine, docs: list[dict]) -> None:
-    out = HERE / "results" / f"preds_{name}.jsonl"
+BUILD = {"default": (AnalyzerEngine, "en"), "ko": (build_ko, "ko")}
+
+
+def run(config: str, docs: list[dict], out: Path) -> None:
+    make, language = BUILD[config]
+    engine = make()
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         for d in docs:
-            res = engine.analyze(text=d["text"], language="en")
             preds = [
-                # Presidio 기본 score_threshold=0 — 기본 동작 그대로 (임계값 조정 없음)
+                # score_threshold는 기본값 0 그대로 (임계값 조정 없음)
                 {"type": TYPE_MAP.get(r.entity_type, r.entity_type), "start": r.start, "end": r.end}
-                for r in res
+                for r in engine.analyze(text=d["text"], language=language)
             ]
             f.write(json.dumps({"id": d["id"], "preds": preds}, ensure_ascii=False) + "\n")
-    print(f"{name} done → {out}")
+    print(f"presidio_{config} done → {out}")
 
 
 def main() -> None:
     path = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / "data" / "dataset.jsonl"
     docs = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
-    run("presidio_default", build(kr=False), docs)
-    run("presidio_kr", build(kr=True), docs)
+    if len(sys.argv) > 2:
+        run(sys.argv[3] if len(sys.argv) > 3 else "ko", docs, Path(sys.argv[2]))
+        return
+    for config in BUILD:
+        run(config, docs, HERE / "results" / f"preds_presidio_{config}.jsonl")
 
 
 if __name__ == "__main__":

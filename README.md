@@ -6,7 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 ![Status: learning project](https://img.shields.io/badge/status-learning%20project-lightgrey.svg)
 
-> **English summary** — KrPII Gateway is an OpenAI/Anthropic-compatible proxy on Cloudflare Workers that masks **Korean PII** (resident registration numbers, phone numbers, bank accounts, cards, names, …) before a prompt reaches the LLM and restores the tokens in the response. Detection runs in a **Rust library compiled to WASM** (regex + checksum validation + evasion-resistant normalization), with an optional Korean NER service for names. On a [public synthetic benchmark](./benchmark/README.md) it reaches **81.9% recall / 97.7% precision**, versus 36.4% / 89.1% for Microsoft Presidio with its Korean recognizers enabled; the gap comes mostly from Korean phone/account formats and false positives. A [security review](./SECURITY.md) found and fixed a cross-tenant token-restoration leak reachable through prompt injection. This is a learning/portfolio project, not a compliance product.
+> **English summary** — KrPII Gateway is an OpenAI/Anthropic-compatible proxy on Cloudflare Workers that masks **Korean PII** (resident registration numbers, phone numbers, bank accounts, cards, names, …) before a prompt reaches the LLM and restores the tokens in the response. Detection runs in a **Rust library compiled to WASM** (regex + checksum validation + evasion-resistant normalization), with an optional Korean NER service for names. On a [public synthetic benchmark](./benchmark/README.md) of third-party business documents (K-PII-Bench), the built-in 15.5 MB model reaches **84.6% recall / 98.0% precision**, versus 78.0% / 89.0% for ko-pii (default), 97.1% / 99.3% for ko-pii with its optional 143 MB model, and 53.8% / 89.0% for Microsoft Presidio configured for Korean. A [security review](./SECURITY.md) found and fixed a cross-tenant token-restoration leak reachable through prompt injection. This is a learning/portfolio project, not a compliance product.
 
 <p align="center">
   <img src="docs/demo/demo.svg" alt="프롬프트의 주민번호·전화번호·카드번호가 토큰으로 마스킹되어 LLM에 전달되고, 응답에서 원본으로 복원되는 터미널 데모" width="900">
@@ -43,26 +43,31 @@ client.chat.completions.create(
 
 ## 정확도 (실측)
 
-합성 데이터셋(문서 600건, PII 1,315개, PII처럼 생긴 숫자 538개)에서 측정했습니다. 데이터·생성 스크립트·예측·채점 코드를 모두 공개합니다 → [benchmark/README.md](./benchmark/README.md)
+다른 연구팀이 공개한 문장으로 다른 도구와 비교했습니다. 값은 재현율(개인정보를 끝까지 가린 비율) / 정밀도(가린 것 중 실제 개인정보 비율)입니다. 불리한 결과와 채점 코드까지 모두 공개합니다 → [benchmark/README.md](./benchmark/README.md)
 
-| | Stage 1 | Stage 1 + NER 서버 | Stage 1 + 내장 모델 | Presidio + 한국 인식기 |
+| 시험 | KrPII 내장 모델 (15.5MB) | ko-pii 기본 (규칙) | ko-pii + Veil 모델 (143MB) | Presidio + 한국어 모델 |
 |---|---|---|---|---|
-| 재현율 | 57.8% | 81.9% | **97.4%** | 36.4% |
-| 정밀도 | 98.6% | 97.7% | 99.2% | 89.1% |
-| 주문번호·송장번호 등 오탐률 | 2.0% | 2.0% | 2.0% | 11.2% |
+| 업무 문서 (K-PII-Bench, 합성) | 84.6% / 98.0% | 78.0% / 89.0% | **97.1% / 99.3%** | 53.8% / 89.0% |
+| 일상·상담 대화 (KDPII) | 89.3% / 94.6% | 61.4% / 87.6% | **94.4% / 98.2%** | 67.4% / 81.4% |
+| 뉴스·리뷰 속 일반인 이름 (KLUE) | 93.6% / 98.5% | 33.7% / 73.3% | **95.1% / 99.3%** | 79.9% / 96.2% |
 
-| 유형 | Stage 1 | Stage 1 + NER 서버 | Stage 1 + 내장 모델 | Presidio + 한국 인식기 |
-|---|---|---|---|---|
-| 주민·외국인·사업자번호, 여권 | 100% | 100% | 100% | 100% |
-| 휴대전화 | 100% | 100% | 100% | 1.0% |
-| 계좌번호 | 100% | 100% | 100% | 6.2% |
-| 신용카드 | 100% | 100% | 100% | 62.5% |
-| 인명 | 0% | 69.1% | 92.6% | 3.1% |
-| 주소 (전체를 가린 비율) | 0% | 0% | 100% | 0% |
+- **정확도만 보면 Veil 모델을 켠 ko-pii가 가장 높습니다.** KrPII의 장점은 모델이 작아 Cloudflare Worker와 브라우저 안에서 돈다는 것입니다.
+- KDPII와 KLUE는 내장 모델이 같은 데이터의 다른 문장으로 학습해서 유리합니다. K-PII-Bench가 가장 중립적입니다.
+- 업무 문서의 주소는 50%만 끝까지 가립니다.
 
-> ⚠️ **이 표는 합성 데이터 기준입니다.** 실제 뉴스·리뷰 문장(KLUE)에서 이름을 임의의 일반인 이름으로 바꿔 재면 인명 재현율은 내장 모델 94%, NER 서버 81%이고, 이름이 없는 문장을 잘못 가린 비율은 4.3%와 1.8%입니다. 내장 모델은 같은 데이터의 다른 문장으로 학습해서 이 시험에 유리합니다. → [실제 문장으로 재기](./benchmark/README.md#실제-문장으로-재기--klue)
+KrPII의 단계별 성능은 직접 만든 합성 데이터셋(문서 600건, PII 1,315개, PII처럼 생긴 숫자 538개)으로 쟀습니다.
 
-- 주민번호류는 Presidio도 한국 인식기를 켜면 다 잡습니다. 차이는 **한국 전화·계좌 형식과 오탐**에서 납니다.
+| | Stage 1 | Stage 1 + NER 서버 | Stage 1 + 내장 모델 |
+|---|---|---|---|
+| 재현율 | 57.8% | 81.9% | **97.4%** |
+| 정밀도 | 98.6% | 97.7% | 99.2% |
+| 주문번호·송장번호 등 오탐률 | 2.0% | 2.0% | 2.0% |
+| 번호류·이메일 재현율 | 100% | 100% | 100% |
+| 인명 재현율 | 0% | 69.1% | 92.6% |
+| 주소 재현율 (전체를 가린 비율) | 0% | 0% | 100% |
+
+> ⚠️ **바로 위 표는 합성 데이터 기준이고 KrPII에 유리합니다.** 실제 뉴스·리뷰 문장(KLUE)에서 이름을 임의의 일반인 이름으로 바꿔 재면 인명 재현율은 내장 모델 94%, NER 서버 81%이고, 이름이 없는 문장을 잘못 가린 비율은 4.3%와 1.8%입니다. 내장 모델은 같은 데이터의 다른 문장으로 학습해서 이 시험에 유리합니다. → [실제 문장으로 재기](./benchmark/README.md#실제-문장으로-재기--klue)
+
 - Stage 1만으로는 인명을 못 잡고, Stage 2를 붙여야 잡습니다. 단계를 나눈 이유입니다.
 - 주소는 NER 서버가 시·구만 잡고 도로명·동호수를 남겨서 전부 실패로 쳤습니다.
 - Stage 1 지연: p50 0.026 ms, p99 0.185 ms (평균 61자, Node WASM)
@@ -121,7 +126,7 @@ krpii/
 ├── krpii-gateway/   Cloudflare Workers 프록시 (Hono)            ★ 필수
 ├── krpii-web/       파일 가리기 웹페이지 (정적, 브라우저에서 처리)  선택
 ├── krpii-ner/       한국어 NER 서버 (FastAPI, Stage 2)          선택
-├── benchmark/       합성 데이터셋 · Presidio 비교 · 우회 테스트셋
+├── benchmark/       합성 데이터셋 · ko-pii, Presidio 비교 · 우회 테스트셋
 ├── docs/demo/       README 데모 SVG 생성 스크립트
 ├── krpii-design/    대시보드 디자인 시안 (상업화 시도 당시, 정적 HTML)
 └── krpii-landing/   랜딩 페이지 시안 (상업화 시도 당시, 정적 HTML)
@@ -183,7 +188,7 @@ cd krpii-detect/fuzz && cargo +nightly fuzz run mask_roundtrip seeds   # 퍼징 
 ## 로드맵
 
 - [x] Rust WASM 게이트웨이 통합 (TypeScript 폴백 제거, 실패 시 fail-closed)
-- [x] 합성 데이터셋 정확도 벤치마크 + Presidio 비교
+- [x] 합성 데이터셋 정확도 벤치마크 + ko-pii, Presidio 비교
 - [x] 토큰 복원 테넌트 격리
 - [ ] 도로명 주소 규칙 — 주소 재현율 0%를 올리는 가장 큰 과제
 - [ ] 게이트웨이 ↔ NER 서버 통합 테스트 (지금은 각각 따로 검증)
@@ -191,13 +196,14 @@ cd krpii-detect/fuzz && cargo +nightly fuzz run mask_roundtrip seeds   # 퍼징 
 ## 문서
 
 - [SECURITY.md](./SECURITY.md) — 보안 모델, 복원 격리 점검, 위협 모델
-- [benchmark/README.md](./benchmark/README.md) — 정확도 벤치마크, Presidio 비교, 우회 테스트셋
+- [benchmark/README.md](./benchmark/README.md) — 정확도 벤치마크, ko-pii와 Presidio 비교, 우회 테스트셋
 - [SETUP.md](./SETUP.md) — 배포 가이드
 - [CONTRIBUTING.md](./CONTRIBUTING.md) — 기여 가이드
 - [CHANGELOG.md](./CHANGELOG.md) — 변경 이력
 
 ## 참고한 프로젝트
 
+- [ko-pii](https://github.com/Marker-Inc-Korea/ko-pii) — 한국어 PII 탐지 Python 라이브러리 (벤치마크 비교 대상)
 - [Microsoft Presidio](https://github.com/microsoft/presidio) — 오픈소스 PII 탐지 (벤치마크 비교 대상)
 - [Lakera Guard](https://lakera.ai), [Helicone](https://helicone.ai) — LLM 게이트웨이/프록시
 - [newmean-ai/pii](https://github.com/newmean-ai/pii) (Apache-2.0) — 내장 이름·주소 모델의 바탕과 엔진. Powered by [newmean.ai](https://newmean.ai)

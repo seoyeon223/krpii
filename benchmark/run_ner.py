@@ -12,6 +12,7 @@ Stage 1 예측과 합쳐서 balanced 모드 결과를 만든다.
     pip install transformers fastapi pydantic
     node benchmark/run_stage1.mjs          # 먼저 Stage 1 예측 생성
     python benchmark/run_ner.py
+    python benchmark/run_ner.py 문장.jsonl STAGE1_예측.jsonl 병합_예측.jsonl   # 다른 문장
 """
 
 from __future__ import annotations
@@ -55,9 +56,12 @@ def merge(stage1: list[dict], stage2: list[dict]) -> list[dict]:
 
 
 def main() -> None:
-    docs = [json.loads(l) for l in (HERE / "data" / "dataset.jsonl").read_text(encoding="utf-8").splitlines() if l]
+    custom = [Path(a) for a in sys.argv[1:] if not a.startswith("--")]
+    in_path, s1_path, bal_path = custom or (
+        HERE / "data" / "dataset.jsonl", HERE / "results" / "preds_stage1.jsonl", HERE / "results" / "preds_stage1_ner.jsonl")
+    docs = [json.loads(l) for l in in_path.read_text(encoding="utf-8").splitlines() if l]
     s1 = {}
-    for l in (HERE / "results" / "preds_stage1.jsonl").read_text(encoding="utf-8").splitlines():
+    for l in s1_path.read_text(encoding="utf-8").splitlines():
         if l:
             r = json.loads(l)
             s1[r["id"]] = r["preds"]
@@ -66,8 +70,8 @@ def main() -> None:
     model.detect("워밍업 문장입니다. 홍길동님은 서울에 삽니다.")
 
     times = []
-    out_ner = open(HERE / "results" / "preds_ner_only.jsonl", "w", encoding="utf-8", newline="\n")
-    out_bal = open(HERE / "results" / "preds_stage1_ner.jsonl", "w", encoding="utf-8", newline="\n")
+    out_ner = None if custom else open(HERE / "results" / "preds_ner_only.jsonl", "w", encoding="utf-8", newline="\n")
+    out_bal = open(bal_path, "w", encoding="utf-8", newline="\n")
     raw = "--raw" in sys.argv
     for d in docs:
         text = d["text"]
@@ -81,10 +85,14 @@ def main() -> None:
         ms = ner_detect(model, text)
         times.append((time.perf_counter() - t0) * 1000)
         s2 = [{"type": m.entity_type, "start": m.start, "end": m.end} for m in ms]
-        out_ner.write(json.dumps({"id": d["id"], "preds": s2}, ensure_ascii=False) + "\n")
+        if out_ner:
+            out_ner.write(json.dumps({"id": d["id"], "preds": s2}, ensure_ascii=False) + "\n")
         out_bal.write(json.dumps({"id": d["id"], "preds": merge(s1[d["id"]], s2)}, ensure_ascii=False) + "\n")
-    out_ner.close()
     out_bal.close()
+    if out_ner is None:
+        print("ner done", bal_path)
+        return
+    out_ner.close()
 
     times.sort()
     q = lambda p: round(times[min(len(times) - 1, int(p * len(times)))], 1)  # noqa: E731

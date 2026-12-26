@@ -17,6 +17,7 @@
 - 이름으로 잘못 찾은 일반 단어 거르기 (`lib/name-filter.ts`), 의료·금융 도메인 규칙의 TypeScript판 (`lib/domain-rules.ts`)
 - 413 `ner_input_too_long`: 내장 모델이 한 요청에서 검사할 수 있는 길이를 넘은 경우
 - KLUE-NER 실제 문장으로 인명 탐지를 재는 스크립트 (`benchmark/klue/`)
+- 외부 데이터(K-PII-Bench, KDPII, KLUE)로 ko-pii, Presidio와 비교하는 스크립트와 결과 (`benchmark/compare/`, `benchmark/run_kopii.py`). Presidio는 영어 모델 대신 한국어 모델로 다시 쟀다. 영어 모델로 잰 이전 수치(이름 3.1%, 휴대전화 1.0%)는 Presidio의 한국어 성능으로 볼 수 없다
 
 ### Security
 - **NER 장애 시 fail-closed.** balanced 모드에서 NER이 실패하면 Stage 1 결과만으로 진행해 이름·주소가 그대로 나가던 문제. 기본은 503 `ner_unavailable`(업스트림 호출 없음), 키별 `ner_fail_open`으로 예전 동작 선택 (`lib/detection.ts`, `lib/guards.ts`, `create-vkey.mjs --ner-fail-open`). NER 서버도 모델 오류를 200 대신 503으로 알림 (`krpii-ner/app/main.py`)
