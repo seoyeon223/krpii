@@ -190,6 +190,15 @@ python benchmark/evasion.py score
 | Stage 2 (NER) | 11.0 ms | 21.8 ms | 26.2 ms | 로컬 CPU 프로세스 내 추론. 네트워크 왕복·콜드 스타트 제외 |
 | Stage 1 + 내장 모델 | 30.8 ms | 39.8 ms | – | Node 22, 같은 문서. 글자당 0.5ms, 로컬 workerd에서는 0.65ms (30,000자 약 20초). isolate의 첫 요청은 모델을 올리느라 약 0.15초 더 걸린다 |
 
+내장 모델은 이미 검사한 메시지의 결과를 재사용한다(`lib/ner-cache.ts`). 315자짜리 메시지가 턴마다 2개씩 늘어나는 10턴 대화를 로컬 workerd에서 잰 값:
+
+| | 1턴 | 5턴 | 10턴 | 10턴 합계 |
+|---|---|---|---|---|
+| 재사용 안 함 | 140 ms | 1,210 ms | 2,546 ms | 13.5초 |
+| 재사용 | 139 ms | 273 ms | 275 ms | 2.6초 |
+
+모든 요청이 같은 isolate로 갔을 때의 값이다. 실제 Cloudflare에서는 요청이 다른 isolate로 가면 다시 검사하므로 이보다 덜 줄어든다.
+
 Cloudflare Workers 안에서는 `Date.now()`가 CPU 실행 중에 멈춰 있어서(타이밍 공격 방지) `/demo/detect`의 `stage1_ms`는 측정값이 아니다. 위 수치는 Node에서 `performance.now()`로 잰 것이다.
 
 ## 실제 문장으로 재기 — [`klue/`](./klue)

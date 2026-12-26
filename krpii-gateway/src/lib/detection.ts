@@ -31,6 +31,8 @@ export type DetectionMode = 'fast' | 'balanced' | 'thorough';
 export interface DetectOptions {
   /** NER 실패 시 Stage 1 결과로 진행 (기본 false: 예외를 던져 요청을 막는다) */
   nerFailOpen?: boolean;
+  /** 내장 모델 결과를 재사용할 범위 (가상키 ID). 없으면 매번 검사한다 (lib/ner-cache.ts) */
+  cacheScope?: string;
 }
 
 /** balanced 모드에서 NER 서버를 쓸 수 없을 때. 핸들러는 503으로 응답한다. */
@@ -65,7 +67,7 @@ export async function detectPii(
   // 같은 길이로 치환하므로 NER이 돌려준 오프셋은 원문에 그대로 쓸 수 있다.
   const red = redactSpans(text, stage1);
   const stage2 = await (
-    useLocalNer(env) ? detectLocalNer([red], env).then((r) => r[0]) : detectStage2NER(red, env)
+    useLocalNer(env) ? detectLocalNer([red], env, opts.cacheScope).then((r) => r[0]) : detectStage2NER(red, env)
   ).catch((err) => onNerFailure(err, opts));
 
   return mergeMatches([...stage1, ...stage2]);
@@ -149,7 +151,7 @@ export async function detectMany(
 
   if (useLocalNer(env)) {
     const deep = items.flatMap((it, i) => (it.deep && it.text.trim().length >= 2 ? [i] : []));
-    const found = await detectLocalNer(deep.map((i) => redactSpans(items[i].text, stage1[i])), env).catch((err) => {
+    const found = await detectLocalNer(deep.map((i) => redactSpans(items[i].text, stage1[i])), env, opts.cacheScope).catch((err) => {
       onNerFailure(err, opts);
       return [];
     });

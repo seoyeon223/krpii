@@ -147,6 +147,7 @@ npm run deploy:ner    # 배포
 - `NER_SERVICE_URL`이 설정돼 있으면 서버가 우선합니다. 내장 모델을 쓰려면 지우세요.
 - 다시 `npm run deploy`로 배포하면 모델이 빠지고, `balanced` 키는 503을 받습니다.
 - 모델은 빌드할 때 Hugging Face에서 고정 버전을 받아 SHA-256을 확인합니다. 접속할 수 없는 환경에서는 파일을 미리 받아 `NER_MODEL_DIR`로 지정하세요. 프록시를 거쳐야 하면 `NODE_USE_ENV_PROXY=1`을 붙이세요(Node 22.21+).
+- 이미 검사한 메시지는 결과를 Worker 메모리에서 재사용합니다(원문은 남기지 않음). 끄려면 `[vars]`에 `KRPII_NER_CACHE = "off"`를 넣으세요.
 - 요청당 길이 한도는 `[vars]`의 `KRPII_NER_MAX_CHARS`로 바꿉니다. 늘리려면 `[limits] cpu_ms`(기본 30초)도 함께 늘리세요.
 
 ### 방법 B: NER 서버

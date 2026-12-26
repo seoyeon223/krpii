@@ -74,6 +74,7 @@ node scripts/demo.mjs
 | `src/lib/stage1.ts` | WASM 호출. 미초기화 시 예외 (fail-closed) |
 | `src/lib/detection.ts` | 모드별 파이프라인, NER 호출, 병합 |
 | `src/lib/ner-local.ts` | 내장 모델 로드·호출, 길이 한도 |
+| `src/lib/ner-cache.ts` | 이미 검사한 텍스트의 결과 재사용 (해시와 위치만, isolate 메모리) |
 | `src/lib/name-filter.ts` | 이름으로 잘못 찾은 일반 단어 거르기 |
 | `src/lib/domain-rules.ts` | 의료·금융 번호 규칙 (`krpii-ner/app/domain_rules.py`와 같은 규칙) |
 | `src/lib/body.ts` | 요청 본문 전체 순회 · 마스킹, 응답 복원 |
