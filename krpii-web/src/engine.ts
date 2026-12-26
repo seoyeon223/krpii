@@ -6,19 +6,19 @@ import { createRedactor } from '@gateway/ner-model/sdk.js';
 import type { DetectItem, RawSpan } from './core/types';
 
 export interface EngineAssets {
-  stage1: Uint8Array;
-  engine: Uint8Array;
+  stage1: WebAssembly.Module;
+  engine: WebAssembly.Module;
   model: Uint8Array;
   tokenizer: Uint8Array;
 }
 
 export async function initEngine(a: EngineAssets): Promise<void> {
-  registerStage1Wasm(a.stage1 as BufferSource);
+  registerStage1Wasm(a.stage1);
   registerLocalNer({
     createRedactor,
     model: a.model,
     tokenizer: a.tokenizer,
-    wasm: await WebAssembly.compile(a.engine as BufferSource),
+    wasm: a.engine,
   });
   await detect([{ text: '담당: 김서연', deep: true }]); // 모델을 미리 올려 첫 파일에서 기다리지 않게
 }

@@ -8,7 +8,7 @@ import { detect, initEngine } from '../src/engine';
 const bin = (p: string) => new Uint8Array(readFileSync(`${process.cwd()}/../krpii-gateway/src/${p}`));
 
 export const loadEngine = () =>
-  initEngine({ stage1: bin('wasm/krpii_detect_bg.wasm'), engine: bin('ner-model/engine.wasm'), model: bin('ner-model/model.bin'), tokenizer: bin('ner-model/tokenizer.bin') });
+  initEngine({ stage1: new WebAssembly.Module(bin('wasm/krpii_detect_bg.wasm')), engine: new WebAssembly.Module(bin('ner-model/engine.wasm')), model: bin('ner-model/model.bin'), tokenizer: bin('ner-model/tokenizer.bin') });
 
 export const defaults = (): Choices => ({ kept: new Set(), words: [], style: 'label' });
 

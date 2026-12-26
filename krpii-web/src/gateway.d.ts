@@ -10,7 +10,7 @@ declare module '@gateway/lib/detection' {
   ): Promise<Array<Array<{ entity_type: string; start: number; end: number }>>>;
 }
 declare module '@gateway/lib/stage1' {
-  export function registerStage1Wasm(source: BufferSource): void;
+  export function registerStage1Wasm(source: WebAssembly.Module): void;
 }
 declare module '@gateway/lib/ner-local' {
   export function registerLocalNer(source: {

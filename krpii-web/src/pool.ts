@@ -57,7 +57,13 @@ export async function createDetector(): Promise<Detector> {
     asset('model', modelUrl),
     asset('tokenizer', tokenizerUrl),
   ]);
-  const init: EngineAssets = { stage1, engine, model, tokenizer };
+  // 컴파일은 여기서 한 번만 하고 워커에는 완성된 모듈을 넘긴다. 워커가 메시지로 받은 바이트를 코드로 바꾸지 않는다
+  const init: EngineAssets = {
+    stage1: await WebAssembly.compile(stage1 as BufferSource),
+    engine: await WebAssembly.compile(engine as BufferSource),
+    model,
+    tokenizer,
+  };
   const size = Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) - 1));
   const clients = Array.from({ length: size }, () => new Client());
   await Promise.all(clients.map((c) => c.call({ init })));
