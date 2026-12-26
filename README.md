@@ -128,8 +128,7 @@ krpii/
 ├── krpii-ner/       한국어 NER 서버 (FastAPI, Stage 2)          선택
 ├── benchmark/       합성 데이터셋 · ko-pii, Presidio 비교 · 우회 테스트셋
 ├── docs/demo/       README 데모 SVG 생성 스크립트
-├── krpii-design/    대시보드 디자인 시안 (상업화 시도 당시, 정적 HTML)
-└── krpii-landing/   랜딩 페이지 시안 (상업화 시도 당시, 정적 HTML)
+└── krpii-design/    대시보드 디자인 시안 (상업화 시도 당시, 정적 HTML)
 ```
 
 ## 빠른 시작
