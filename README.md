@@ -21,6 +21,10 @@
 
 > ⚠️ **학습·참고용 프로젝트입니다.** 탐지는 완벽하지 않고(합성 데이터에서 NER 서버 기준 인명 69%, 주소 0% — [벤치마크](./benchmark/README.md)), 마스킹을 거친 텍스트도 간접 식별자로 사람을 특정할 수 있습니다([SECURITY.md](./SECURITY.md#간접-식별-준식별자--해결하지-못한-한계)). 법적 컴플라이언스를 보장하지 않으며, 실제 환경에서는 자체 데이터로 검증해야 합니다.
 
+## 설치 없이 써 보기: 파일 가리기 웹페이지
+
+엑셀, CSV, 카카오톡 대화 파일을 끌어다 놓으면 이름, 주소, 전화번호, 주민번호를 가린 파일을 돌려줍니다. 게이트웨이와 같은 탐지 엔진이 브라우저 안에서 돌기 때문에 파일이 내 컴퓨터를 떠나지 않습니다. → [krpii-web](./krpii-web/README.md)
+
 ## 무엇을 하나
 
 ```python
@@ -115,6 +119,7 @@ client.chat.completions.create(
 krpii/
 ├── krpii-detect/    Rust 탐지 라이브러리 → WASM (게이트웨이 Stage 1)
 ├── krpii-gateway/   Cloudflare Workers 프록시 (Hono)            ★ 필수
+├── krpii-web/       파일 가리기 웹페이지 (정적, 브라우저에서 처리)  선택
 ├── krpii-ner/       한국어 NER 서버 (FastAPI, Stage 2)          선택
 ├── benchmark/       합성 데이터셋 · Presidio 비교 · 우회 테스트셋
 ├── docs/demo/       README 데모 SVG 생성 스크립트
@@ -157,6 +162,7 @@ Cloudflare 배포, 가상키 발급, 이름·주소 탐지(내장 모델 또는 
 cd krpii-detect  && cargo test           # 39 unit + 10 속성(proptest) + 2 doctest
 cd krpii-gateway && npm test             # 85 + 6 속성(fast-check)
 cd krpii-ner     && pytest tests/        # 13
+cd krpii-web     && npm test             # 23 (실제 모델 사용)
 cd krpii-detect/fuzz && cargo +nightly fuzz run mask_roundtrip seeds   # 퍼징 (nightly)
 ```
 
