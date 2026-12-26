@@ -12,7 +12,7 @@
  * 모델과 토크나이저는 SDK에 적힌 크기·SHA-256과 비교한다. 실행 중에는 다시 비교하지 않는다.
  */
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -61,14 +61,22 @@ for (const f of ['LICENSE', 'NOTICE']) copyFileSync(join(dist, '..', f), join(ou
 
 // 4) 모델과 토크나이저 (확장자 .bin → wrangler가 ArrayBuffer로 묶는다)
 const base = `https://huggingface.co/newmean-ai/pii-${SIZE}/resolve/v${MODEL_VERSION}/`;
+const readIfExists = (path) => {
+  try {
+    return readFileSync(path);
+  } catch (err) {
+    if (err.code === 'ENOENT') return null;
+    throw err;
+  }
+};
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 for (const [name, path, pin] of [
   ['model.bin', `onnx/model_${VARIANT}.onnx`, MODEL_FILES[SIZE][VARIANT]],
   ['tokenizer.bin', 'tokenizer.web.json', MODEL_FILES[SIZE].tokenizer],
 ]) {
   const target = join(out, name);
-  const ok = (b) => b.length === pin.bytes && sha(b) === pin.sha256;
-  if (existsSync(target) && ok(readFileSync(target))) continue;
+  const ok = (b) => b !== null && b.length === pin.bytes && sha(b) === pin.sha256;
+  if (ok(readIfExists(target))) continue;
   let bytes;
   if (process.env.NER_MODEL_DIR) {
     bytes = readFileSync(join(process.env.NER_MODEL_DIR, path));
@@ -78,6 +86,8 @@ for (const [name, path, pin] of [
     bytes = Buffer.from(await res.arrayBuffer());
   }
   if (!ok(bytes)) throw new Error(`${path}: 크기 또는 SHA-256이 고정값과 다름`);
-  writeFileSync(target, bytes);
+  // 중간에 끊겨도 반쯤 쓴 파일이 남지 않게, 다 쓴 뒤 이름을 바꾼다
+  writeFileSync(`${target}.tmp`, bytes);
+  renameSync(`${target}.tmp`, target);
 }
 console.log(`ner model ready: newmean-ai/pii-${SIZE} v${MODEL_VERSION} → src/ner-model/`);
