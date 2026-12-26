@@ -8,6 +8,7 @@
 ## [Unreleased]
 
 ### Added
+- **파일 가리기 웹페이지** (`krpii-web/`). 엑셀·CSV·텍스트 파일의 개인정보를 브라우저 안에서 가린다. 게이트웨이의 탐지 코드를 그대로 쓰고, 엑셀은 서식을 둔 채 메모·공유 문자열·필터·수식 속 값까지 처리한다. GitHub Pages 배포 워크플로 포함 (Settings → Pages를 켜야 동작)
 - **Gemini 업스트림.** `create-vkey.mjs --upstream gemini`로 만든 가상키는 `/v1/chat/completions`·`/v1/models`를 Google의 OpenAI 호환 API로 보낸다. `total_tokens`에만 잡히는 사고 토큰도 출력 비용으로 계산하고, `extra_content.google.thought_signature`는 바꾸지 않는다
 - **내장 이름·주소 모델 (선택).** `npm run deploy:ner`로 배포하면 newmean-ai/pii small(Apache-2.0)이 Worker 안에서 돌아 NER 서버 없이 `balanced` 모드를 쓴다 (`src/index.builtin-ner.ts`, `lib/ner-local.ts`, `scripts/build-ner.mjs`). `NER_SERVICE_URL`이 있으면 지금처럼 서버를 쓰고, 기본 배포(`npm run deploy`)는 바뀌지 않는다
 - 내장 모델이 이미 검사한 텍스트의 결과를 재사용 (`lib/ner-cache.ts`). 해시와 위치만 isolate 메모리에 두고 가상키끼리 나누지 않는다. `KRPII_NER_CACHE=off`로 끌 수 있다

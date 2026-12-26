@@ -47,6 +47,12 @@ jobs:
       - run: npm audit --audit-level=moderate
       # 받은 패키지가 레지스트리가 서명한 것과 같은지 (변조·미러 오염 탐지)
       - run: npm audit signatures
+      - name: krpii-web
+        working-directory: krpii-web
+        run: |
+          npm ci --ignore-scripts
+          npm audit --audit-level=moderate
+          npm audit signatures
 
   # ─── Python(NER 서버): 해시 고정 lock 파일 대조 ───
   pip-audit:
