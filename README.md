@@ -43,8 +43,8 @@ client.chat.completions.create(
 
 | | Stage 1 | Stage 1 + NER 서버 | Stage 1 + 내장 모델 | Presidio + 한국 인식기 |
 |---|---|---|---|---|
-| 재현율 | 57.8% | 81.9% | **97.3%** | 36.4% |
-| 정밀도 | 98.6% | 97.7% | 98.8% | 89.1% |
+| 재현율 | 57.8% | 81.9% | **97.4%** | 36.4% |
+| 정밀도 | 98.6% | 97.7% | 99.2% | 89.1% |
 | 주문번호·송장번호 등 오탐률 | 2.0% | 2.0% | 2.0% | 11.2% |
 
 | 유형 | Stage 1 | Stage 1 + NER 서버 | Stage 1 + 내장 모델 | Presidio + 한국 인식기 |
@@ -53,10 +53,10 @@ client.chat.completions.create(
 | 휴대전화 | 100% | 100% | 100% | 1.0% |
 | 계좌번호 | 100% | 100% | 100% | 6.2% |
 | 신용카드 | 100% | 100% | 100% | 62.5% |
-| 인명 | 0% | 69.1% | 92.4% | 3.1% |
+| 인명 | 0% | 69.1% | 92.6% | 3.1% |
 | 주소 (전체를 가린 비율) | 0% | 0% | 100% | 0% |
 
-> ⚠️ **내장 모델의 숫자는 이 합성 데이터에 유리합니다.** 실제 뉴스·리뷰 문장(KLUE)에서는 순서가 뒤집힙니다. 이름을 임의의 일반인 이름으로 바꾼 문장의 인명 재현율은 NER 서버 81%, 내장 모델 69%이고, 이름이 없는 문장을 잘못 가린 비율은 1.8%와 8.8%입니다. → [실제 문장으로 재기](./benchmark/README.md#실제-문장으로-재기--klue)
+> ⚠️ **이 표는 합성 데이터 기준입니다.** 실제 뉴스·리뷰 문장(KLUE)에서 이름을 임의의 일반인 이름으로 바꿔 재면 인명 재현율은 내장 모델 94%, NER 서버 81%이고, 이름이 없는 문장을 잘못 가린 비율은 4.3%와 1.8%입니다. 내장 모델은 같은 데이터의 다른 문장으로 학습해서 이 시험에 유리합니다. → [실제 문장으로 재기](./benchmark/README.md#실제-문장으로-재기--klue)
 
 - 주민번호류는 Presidio도 한국 인식기를 켜면 다 잡습니다. 차이는 **한국 전화·계좌 형식과 오탐**에서 납니다.
 - Stage 1만으로는 인명을 못 잡고, Stage 2를 붙여야 잡습니다. 단계를 나눈 이유입니다.
@@ -84,7 +84,7 @@ client.chat.completions.create(
                                    │           정규화 → 정규식 → 체크섬 → 컨텍스트 키워드
                                    ├─ Stage 2  (balanced 모드만, Stage 1 영역은 ###로 지움)
                                    │           krpii-ner 서버(KoELECTRA)로 전송, 또는
-                                   │           내장 모델(newmean small)로 Worker 안에서 처리
+                                   │           내장 모델(krpii-ner-ko)로 Worker 안에서 처리
                                    ├─ 마스킹   요청당 MaskingSession, 매핑은 메모리에만
                                    ▼
                           [OpenAI / Anthropic] ──▶ 토큰 복원 ──▶ [사용자 앱]
@@ -95,7 +95,7 @@ client.chat.completions.create(
 |---|---|---|
 | `fast` | Stage 1만 | 나가지 않음 |
 | `balanced` + NER 서버 | Stage 1 + KoELECTRA | 번호를 지운 텍스트가 NER 서버로 |
-| `balanced` + 내장 모델 | Stage 1 + newmean small | 나가지 않음 |
+| `balanced` + 내장 모델 | Stage 1 + krpii-ner-ko | 나가지 않음 |
 | `thorough` | `balanced`와 동일 (하위 호환) | 〃 |
 
 ## 탐지 대상
@@ -106,7 +106,7 @@ client.chat.completions.create(
 | | 외국인등록번호, 사업자등록번호, 신용카드 | 체크섬 (ARN fail-safe, BRN·카드는 통과해야 탐지) |
 | | 법인등록번호, 운전면허, 계좌번호, 건강보험증 | 형식 + 주변 키워드 필수 |
 | | 여권번호 (구형·차세대), 휴대전화, 일반전화, 이메일, IPv4 | 형식 |
-| Stage 2 | 인명, 주소 (NER 서버는 기관명도) | KoELECTRA-small 서버 또는 내장 newmean-ai/pii small |
+| Stage 2 | 인명, 주소 (NER 서버는 기관명도) | KoELECTRA-small 서버 또는 내장 krpii-ner-ko |
 | | 환자ID, 처방번호, 임상시험 ID, 진단코드, 가상자산 지갑 | 도메인 규칙 + 키워드 |
 
 ## 프로젝트 구조
@@ -164,12 +164,12 @@ cd krpii-detect/fuzz && cargo +nightly fuzz run mask_roundtrip seeds   # 퍼징 
 
 ## 알려진 한계
 
-- **정확도**: NER 서버는 인명 69%, 주소 0%(부분 마스킹). 내장 모델은 합성 데이터에서 92%·100%지만 실제 문장에서는 NER 서버보다 이름을 더 놓치고 일반 단어를 더 가립니다. 바코드(`880…` 13자리)를 주민번호로 오인 17.6%. 합성 데이터 기준이라 실제 문서에서는 더 낮다고 봐야 합니다.
+- **정확도**: NER 서버는 인명 69%, 주소 0%(부분 마스킹). 내장 모델은 합성 데이터에서 93%·100%, 실제 문장에서 이름 94%지만 NER 서버보다 일반 단어를 더 가립니다. 특히 외국 지명·상표("카이로", "리스본")를 이름으로 잘못 봅니다. 바코드(`880…` 13자리)를 주민번호로 오인 17.6%. 합성 데이터 기준이라 실제 문서에서는 더 낮다고 봐야 합니다.
 - **간접 식별**: 나이·성별·지역·날짜·질병명은 가리지 않습니다. 결과물을 가명정보로 볼 수 없습니다.
 - **의도적 우회**: 유사 문자, 한글 숫자, 인코딩, 메시지 분할은 못 막습니다.
 - **NER 장애 시**: `balanced` 키는 기본으로 503을 돌려주고 업스트림에 보내지 않습니다(fail-closed). 키에 `ner_fail_open`을 켜면 Stage 1만으로 진행하며, 이때는 인명·주소가 그대로 나갈 수 있습니다.
 - **예산**: 하루 한도는 Durable Object에 최대 비용을 미리 예약하는 방식이라 동시 요청으로도 넘지 않지만, 비용 자체는 가격표 기반 추정치입니다.
-- **내장 모델의 속도와 길이**: 글자당 약 0.65ms의 CPU 시간이 듭니다(1,000자 약 0.6초). 한 번 검사한 메시지는 같은 isolate 안에서 결과를 재사용하지만, isolate가 바뀌면 대화 전체를 다시 검사합니다. 30,000자를 넘으면 413으로 거절합니다. Workers 유료 요금제가 필요합니다.
+- **내장 모델의 속도와 길이**: 글자당 약 0.85ms의 CPU 시간이 듭니다(1,000자 약 0.9초). 한 번 검사한 메시지는 같은 isolate 안에서 결과를 재사용하지만, isolate가 바뀌면 대화 전체를 다시 검사합니다. 24,000자를 넘으면 413으로 거절합니다. Workers 유료 요금제가 필요합니다.
 - **스트리밍**: PII가 있으면 비스트리밍으로 받아 한 번에 돌려줍니다.
 - **입력 형식**: 본문의 모든 텍스트(도구 결과·도구 인자 포함)를 검사하지만, 이미지·PDF·오디오·thinking 블록은 검사하지 않습니다. 이런 부분이 있으면 응답 헤더 `X-KrPII-Unscanned`로 알립니다.
 - **미검증**: 실제 OpenAI/Anthropic/Gemini 호출은 mock 업스트림으로만 테스트했습니다.
@@ -194,9 +194,9 @@ cd krpii-detect/fuzz && cargo +nightly fuzz run mask_roundtrip seeds   # 퍼징 
 
 - [Microsoft Presidio](https://github.com/microsoft/presidio) — 오픈소스 PII 탐지 (벤치마크 비교 대상)
 - [Lakera Guard](https://lakera.ai), [Helicone](https://helicone.ai) — LLM 게이트웨이/프록시
-- [newmean-ai/pii](https://github.com/newmean-ai/pii) (Apache-2.0) — 내장 이름·주소 모델. Powered by [newmean.ai](https://newmean.ai)
+- [newmean-ai/pii](https://github.com/newmean-ai/pii) (Apache-2.0) — 내장 이름·주소 모델의 바탕과 엔진. Powered by [newmean.ai](https://newmean.ai)
 - [KoELECTRA](https://github.com/monologg/KoELECTRA), [모두의 말뭉치](https://corpus.korean.go.kr) — 한국어 NER
 
 ## 라이선스
 
-MIT — [LICENSE](./LICENSE). 버그·질문은 [Issues](https://github.com/seoyeon223/krpii/issues), 보안 문제는 [SECURITY.md](./SECURITY.md#취약점-보고)의 비공개 경로로 알려 주세요.
+MIT — [LICENSE](./LICENSE). 내장 모델 파일만 CC BY-SA 4.0입니다([NOTICE](./krpii-gateway/models/krpii-ner-ko/NOTICE.md)). 버그·질문은 [Issues](https://github.com/seoyeon223/krpii/issues), 보안 문제는 [SECURITY.md](./SECURITY.md#취약점-보고)의 비공개 경로로 알려 주세요.
