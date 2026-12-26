@@ -8,6 +8,7 @@
 ## [Unreleased]
 
 ### Added
+- **Gemini 업스트림.** `create-vkey.mjs --upstream gemini`로 만든 가상키는 `/v1/chat/completions`·`/v1/models`를 Google의 OpenAI 호환 API로 보낸다. `total_tokens`에만 잡히는 사고 토큰도 출력 비용으로 계산하고, `extra_content.google.thought_signature`는 바꾸지 않는다
 - **내장 이름·주소 모델 (선택).** `npm run deploy:ner`로 배포하면 newmean-ai/pii small(Apache-2.0)이 Worker 안에서 돌아 NER 서버 없이 `balanced` 모드를 쓴다 (`src/index.builtin-ner.ts`, `lib/ner-local.ts`, `scripts/build-ner.mjs`). `NER_SERVICE_URL`이 있으면 지금처럼 서버를 쓰고, 기본 배포(`npm run deploy`)는 바뀌지 않는다
 - 내장 모델이 이미 검사한 텍스트의 결과를 재사용 (`lib/ner-cache.ts`). 해시와 위치만 isolate 메모리에 두고 가상키끼리 나누지 않는다. `KRPII_NER_CACHE=off`로 끌 수 있다
 - 이름으로 잘못 찾은 일반 단어 거르기 (`lib/name-filter.ts`), 의료·금융 도메인 규칙의 TypeScript판 (`lib/domain-rules.ts`)
@@ -35,6 +36,7 @@
 
 ### Fixed
 - NER Docker 이미지가 시작되지 않던 문제 (실행 사용자 홈과 패키지 경로 불일치로 `uvicorn` import 실패). CI에 이미지 기동·추론 스모크 테스트 추가
+- Anthropic 가상키로 `/v1/models`를 부르면 실제 Anthropic 키가 OpenAI로 전송되던 문제. 이제 400
 - OpenAI 스트림 강등 시 `tool_calls`가 빠지던 문제
 - Anthropic 스트림 강등 응답이 SDK에서 빈 메시지가 되던 문제. 실제 Messages 스트림 이벤트 순서(`content_block_*`, `message_delta`)로 재구성 (`lib/sse.ts`)
 - Rust `unmask`가 다중 패스여서 복원된 값 안의 토큰 모양 문자열이 다시 치환되던 문제 (proptest 발견)

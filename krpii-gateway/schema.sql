@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS audit_events (
   virtual_key_id  TEXT NOT NULL,              -- 어떤 가상 키로 요청했는지
   request_id      TEXT NOT NULL,              -- 클라이언트 추적용
   ts              INTEGER NOT NULL,           -- Unix epoch ms
-  upstream        TEXT NOT NULL,              -- 'openai' | 'anthropic'
+  upstream        TEXT NOT NULL,              -- 'openai' | 'anthropic' | 'gemini'
   model           TEXT,                       -- 'gpt-5.4-mini' 등
   -- PII 통계 (JSON): [{"type":"RRN","count":2,"confidence_avg":0.95}, ...]
   pii_summary     TEXT NOT NULL,
@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS virtual_keys (
   id              TEXT PRIMARY KEY,           -- 'kp_xxxx' 형식
   user_id         TEXT NOT NULL,
   name            TEXT,                       -- 사용자가 설정한 라벨
-  upstream        TEXT NOT NULL,              -- 'openai' | 'anthropic'
+  upstream        TEXT NOT NULL,              -- 'openai' | 'anthropic' | 'gemini'
   -- 진짜 키는 KEYS_KV에 봉투 암호화로 저장. 여기엔 ID 참조만
   encrypted_key_ref TEXT NOT NULL,
   -- 정책

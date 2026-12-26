@@ -17,7 +17,7 @@
 ---
 
 한국형 개인정보(PII)를 LLM API 앞단에서 마스킹하고, 응답에서 되돌려주는 오픈소스 프록시입니다.
-기존 OpenAI/Anthropic SDK에서 `base_url`만 바꾸면 됩니다.
+기존 OpenAI/Anthropic SDK에서 `base_url`만 바꾸면 됩니다. Gemini는 OpenAI SDK로 호출합니다([SETUP.md](./SETUP.md#호출)).
 
 > ⚠️ **학습·참고용 프로젝트입니다.** 탐지는 완벽하지 않고(합성 데이터에서 NER 서버 기준 인명 69%, 주소 0% — [벤치마크](./benchmark/README.md)), 마스킹을 거친 텍스트도 간접 식별자로 사람을 특정할 수 있습니다([SECURITY.md](./SECURITY.md#간접-식별-준식별자--해결하지-못한-한계)). 법적 컴플라이언스를 보장하지 않으며, 실제 환경에서는 자체 데이터로 검증해야 합니다.
 
@@ -172,7 +172,7 @@ cd krpii-detect/fuzz && cargo +nightly fuzz run mask_roundtrip seeds   # 퍼징 
 - **내장 모델의 속도와 길이**: 글자당 약 0.65ms의 CPU 시간이 듭니다(1,000자 약 0.6초). 한 번 검사한 메시지는 같은 isolate 안에서 결과를 재사용하지만, isolate가 바뀌면 대화 전체를 다시 검사합니다. 30,000자를 넘으면 413으로 거절합니다. Workers 유료 요금제가 필요합니다.
 - **스트리밍**: PII가 있으면 비스트리밍으로 받아 한 번에 돌려줍니다.
 - **입력 형식**: 본문의 모든 텍스트(도구 결과·도구 인자 포함)를 검사하지만, 이미지·PDF·오디오·thinking 블록은 검사하지 않습니다. 이런 부분이 있으면 응답 헤더 `X-KrPII-Unscanned`로 알립니다.
-- **미검증**: 실제 OpenAI/Anthropic 호출은 mock 업스트림으로만 테스트했습니다.
+- **미검증**: 실제 OpenAI/Anthropic/Gemini 호출은 mock 업스트림으로만 테스트했습니다.
 
 ## 로드맵
 
