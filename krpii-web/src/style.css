@@ -58,6 +58,8 @@ button.bar:hover { opacity: .8; }
 #start { max-width: 920px; padding-block: clamp(24px, 6vw, 64px) 0; }
 #start h1 { font-size: clamp(30px, 6vw, 50px); line-height: 1.22; letter-spacing: -.035em; font-weight: 800; }
 .lead { margin-top: 18px; max-width: 38em; font-size: 18px; }
+.limit { margin-top: 18px; max-width: 48em; padding: 12px 16px; border-radius: 6px; background: var(--warn); color: var(--warn-ink); font-size: 15px; }
+.limit a { color: inherit; }
 .inputs { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; margin-top: 32px; }
 .drop { display: flex; flex-direction: column; justify-content: center; gap: 8px; min-height: 230px; padding: 28px; border: 2px dashed var(--act); border-radius: 8px; background: var(--sheet); cursor: pointer; }
 .drop strong { font-size: 20px; line-height: 1.4; }
@@ -73,6 +75,9 @@ button.bar:hover { opacity: .8; }
 .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin-top: 44px; padding-top: 28px; border-top: 1px solid var(--line); }
 .facts h2 { font-size: 17px; letter-spacing: -.01em; }
 .facts p { margin-top: 6px; color: var(--soft); font-size: 15px; }
+.uses { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--line); }
+.uses h2 { font-size: 17px; letter-spacing: -.01em; }
+.uses p { margin-top: 6px; color: var(--soft); font-size: 15px; }
 .alert { margin-top: 24px; padding: 14px 16px; border-radius: 6px; background: var(--warn); color: var(--warn-ink); }
 
 #busy { max-width: 560px; padding-block: 22vh; display: grid; gap: 16px; justify-items: start; }
