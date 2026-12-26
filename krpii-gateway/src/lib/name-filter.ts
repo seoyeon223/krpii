@@ -30,6 +30,23 @@ const PARTICLE = /(?:이라는|라는|에서|에게|으로|이랑|까지|부터|
 const HONORIFIC_AFTER = /^\s*(?:님|씨|군|양|선생|교수|원장|과장|부장|차장|대리|팀장|대표|이사|사원|간호사|의사|환자|고객)(?![가-힣]{2})/;
 const NAME_FIELD_BEFORE = /(?:이름|성명|성함|예금주|수취인|신청인|환자명|고객명|담당자명?|보호자)\s*[:：=]\s*$/;
 
+const NAME_CONTEXT_AFTER = /^\s*(?:님|씨|군|양|선생|교수|원장|과장|부장|차장|대리|팀장|대표|이사|사원|간호사|의사|환자|고객|기사|주임|실장)(?![가-힣]{2})/;
+const NAME_CONTEXT_BEFORE =
+  /(?:이름|성명|성함|예금주|수취인|신청인|환자명?|고객명?|담당|담당자명?|보호자|받는 분|보내는 분|입사자|명의자)\s*[:：=]?\s*$/;
+/** 성 + 두 글자 (+ 조사·호칭) */
+const FULL_NAME =
+  /^[김이박최정강조윤장임한오서신권황안송류유전홍고문양손배백허남심노하곽성차주우구민나진지엄채원천방공현함변염여추도소석선설마길연위표명기반왕금옥육인맹제모탁국어은편용][가-힣]{2}(?:이라는|라는|에게서|에게|한테|에서|이랑|이가|으로|까지|부터|은|는|이|가|을|를|의|에|도|로|과|와|만|랑|씨|님|군|양)?$/;
+
+/**
+ * 모델이 찾은 이름을 받아들일 최소 확신(이름표 점수 - O 점수). 이름이 올 자리일수록 낮게 잡는다.
+ * 값은 학습에 쓰지 않은 KLUE train 일부와 KDPII valid로 골랐다 (ner-train/README.md).
+ */
+export function minNameMargin(text: string, start: number, end: number): number {
+  if (NAME_CONTEXT_AFTER.test(text.slice(end, end + 8))) return 0;
+  if (NAME_CONTEXT_BEFORE.test(text.slice(Math.max(0, start - 12), start))) return 0;
+  return FULL_NAME.test(text.slice(start, end)) ? 1 : 2;
+}
+
 function isCommon(word: string): boolean {
   return COMMON.has(word) || COMMON.has(word.replace(PARTICLE, '')) || LATIN.has(word.toLowerCase());
 }
