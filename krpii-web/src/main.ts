@@ -33,7 +33,7 @@ let pasted = false;
 
 function loadDetector(): Promise<Detector> {
   if (!detector) {
-    $('engine').textContent = '탐지 모델을 준비하고 있습니다 (약 9MB, 처음 한 번).';
+    $('engine').textContent = '탐지 모델을 준비하고 있습니다 (약 17MB, 처음 한 번).';
     detector = createDetector();
     detector.then(
       () => ($('engine').textContent = '준비됐습니다. 이제 인터넷을 끊어도 작동합니다.'),

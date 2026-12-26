@@ -25,7 +25,7 @@ const css = one(/^index-.*\.css$/).toString();
 const embedded = Object.entries({ stage1: /^krpii_detect_bg-.*\.wasm$/, engine: /^engine-.*\.wasm$/, model: /^model-.*\.bin$/, tokenizer: /^tokenizer-.*\.bin$/ })
   .map(([name, re]) => `<script type="text/plain" id="asset-${name}">${one(re).toString('base64')}</script>`)
   .join('\n');
-const notices = ['LICENSE', 'NOTICE'].map((f) => read(`newmean-pii-${f}.txt`).toString()).join('\n\n').replaceAll('--', '- -');
+const notices = ['krpii-ner-ko-NOTICE', 'newmean-pii-LICENSE', 'newmean-pii-NOTICE'].map((f) => read(`${f}.txt`).toString()).join('\n\n').replaceAll('--', '- -');
 
 let html = read('index.html').toString();
 html = replaceOnce(html, /<script type="module"[^>]*><\/script>/, '');
@@ -33,6 +33,6 @@ html = replaceOnce(html, /<link rel="stylesheet"[^>]*>/, `<style>${css}</style>`
 html = replaceOnce(html, /content="default-src[^"]*"/,
   `content="default-src 'none'; script-src ${hash(js)} 'wasm-unsafe-eval'; worker-src blob:; style-src ${hash(css)}; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'"`);
 html = replaceOnce(html, /<\/body>/, `${embedded}\n<script type="module">${js}</script>\n</body>`);
-html += `\n<!-- @newmean-ai/pii\n${notices}\n-->\n`;
+html += `\n<!-- 이름·주소 모델과 엔진의 고지\n${notices}\n-->\n`;
 writeFileSync(new URL('krpii-offline.html', dist), html);
 console.log(`dist/krpii-offline.html ${(html.length / 1e6).toFixed(1)}MB`);

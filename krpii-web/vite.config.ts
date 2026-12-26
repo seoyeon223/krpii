@@ -15,11 +15,12 @@ export default defineConfig({
   worker: { format: 'iife' },
   plugins: [
     {
-      // 함께 배포하는 모델·SDK(Apache-2.0)의 라이선스 고지
+      // 함께 배포하는 모델(CC BY-SA 4.0)과 엔진(Apache-2.0)의 라이선스 고지
       name: 'model-notices',
       apply: 'build',
       closeBundle() {
         for (const f of ['LICENSE', 'NOTICE']) copyFileSync(`${gateway}/ner-model/${f}`, `dist/newmean-pii-${f}.txt`);
+        copyFileSync(`${gateway}/ner-model/MODEL-NOTICE.md`, 'dist/krpii-ner-ko-NOTICE.txt');
       },
     },
   ],
