@@ -13,6 +13,7 @@
 - **내장 이름·주소 모델 (선택).** `npm run deploy:ner`로 배포하면 이름·주소 모델이 Worker 안에서 돌아 NER 서버 없이 `balanced` 모드를 쓴다 (`src/index.builtin-ner.ts`, `lib/ner-local.ts`, `scripts/build-ner.mjs`). `NER_SERVICE_URL`이 있으면 지금처럼 서버를 쓰고, 기본 배포(`npm run deploy`)는 바뀌지 않는다
 - 내장 모델이 이미 검사한 텍스트의 결과를 재사용 (`lib/ner-cache.ts`). 해시와 위치만 isolate 메모리에 두고 가상키끼리 나누지 않는다. `KRPII_NER_CACHE=off`로 끌 수 있다
 - **내장 모델을 krpii-ner-ko로 교체.** newmean-ai/pii large를 한국어 문장으로 추가 학습했다. KLUE 실제 문장의 일반인 이름 재현율 69.3% → 93.6%, 이름 없는 문장을 잘못 가린 비율 8.8% → 4.3%. 글자당 CPU 시간이 약 0.65ms → 0.85ms로 늘어 요청당 기본 길이 한도를 30,000자에서 24,000자로 줄였다. 모델 파일은 CC BY-SA 4.0 (`krpii-gateway/models/krpii-ner-ko/`, 학습 방법은 `krpii-gateway/ner-train/`)
+- **대화 속 계좌번호·운전면허번호.** 띄어 쓴 계좌(`국민 379 903261 23923`), 줄여 쓴 은행 이름, 한두 문장 앞에서 계좌를 물은 경우, "면허"라는 말이 없는 12자리 면허번호와 지역 이름으로 시작하는 면허번호를 찾는다. KDPII test 대화에서 계좌 40% → 99%, 면허 9% → 94% (`krpii-detect`)
 - 이름으로 잘못 찾은 일반 단어 거르기 (`lib/name-filter.ts`), 의료·금융 도메인 규칙의 TypeScript판 (`lib/domain-rules.ts`)
 - 413 `ner_input_too_long`: 내장 모델이 한 요청에서 검사할 수 있는 길이를 넘은 경우
 - KLUE-NER 실제 문장으로 인명 탐지를 재는 스크립트 (`benchmark/klue/`)

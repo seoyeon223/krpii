@@ -61,6 +61,8 @@ impl Detector {
             context::DRIVER_LICENSE_KEYWORDS,
             &mut matches,
         );
+        self.detect_plain(text, &DRIVER_LICENSE_STRICT_PATTERN, EntityType::DriverLicense, Boundary::Digit, &mut matches);
+        self.detect_plain(text, &DRIVER_LICENSE_REGION_PATTERN, EntityType::DriverLicense, Boundary::Digit, &mut matches);
         self.detect_passport(text, &mut matches);
         self.detect_credit_card(text, &mut matches);
         self.detect_plain(text, &PHONE_MOBILE_PATTERN, EntityType::PhoneMobile, Boundary::Digit, &mut matches);
@@ -74,6 +76,7 @@ impl Detector {
             context::BANK_ACCOUNT_KEYWORDS,
             &mut matches,
         );
+        self.detect_bank_account_by_name(text, &mut matches);
         self.detect_context_required(
             text,
             &HEALTH_INSURANCE_PATTERN,
@@ -204,6 +207,55 @@ impl Detector {
             }
         }
     }
+
+    /// 가까운 키워드가 없어도 은행 이름이 바로 붙거나 앞뒤 문장이 계좌 이야기인 번호.
+    /// 하이픈으로 묶은 것과 띄어 쓴 것만 본다. 붙여 쓴 숫자는 다른 번호와 구분이 안 된다.
+    fn detect_bank_account_by_name(&self, text: &str, out: &mut Vec<PiiMatch>) {
+        let digits = |s: &str| s.bytes().filter(u8::is_ascii_digit).count();
+        for m in find_bounded(&BANK_ACCOUNT_PATTERN, text, Boundary::Digit) {
+            if (10..=14).contains(&digits(m.as_str())) {
+                self.push_if_bank(text, m.start(), m.end(), m.as_str().contains('-'), out);
+            }
+        }
+        for m in find_bounded(&BANK_ACCOUNT_SPACED_PATTERN, text, Boundary::Digit) {
+            // "1002 123 456789 30000원": 뒤에 붙은 금액 등은 떼어 낸다
+            let mut end = m.end();
+            loop {
+                let s = &text[m.start()..end];
+                let unit = ["원", "만", "천", "개", "명", "년", "월", "일", "시", "분", ",", "."]
+                    .iter()
+                    .any(|u| text[end..].starts_with(u) && (*u != "," && *u != "." || text[end + 1..].starts_with(|c: char| c.is_ascii_digit())));
+                if s.matches(' ').count() < 2 {
+                    break;
+                }
+                if digits(s) <= 14 && !unit {
+                    // 휴대전화 모양은 전화 규칙에 맡기고, "10 20 30 40 50"처럼 짧은 숫자의 나열은 뺀다
+                    let has_long_group = s.split(' ').any(|g| g.len() >= 4);
+                    if digits(s) >= 10 && has_long_group && !s.starts_with("01") {
+                        self.push_if_bank(text, m.start(), end, true, out);
+                    }
+                    break;
+                }
+                end = m.start() + s.rfind(' ').unwrap();
+            }
+        }
+    }
+
+    fn push_if_bank(&self, text: &str, start: usize, end: usize, grouped: bool, out: &mut Vec<PiiMatch>) {
+        if BANK_BEFORE.is_match(&text[..start])
+            || BANK_AFTER.is_match(&text[end..])
+            || (grouped && context::has_bank_context_wide(text, start, end))
+        {
+            out.push(PiiMatch {
+                entity_type: EntityType::BankAccount,
+                start,
+                end,
+                matched_text: text[start..end].to_string(),
+                confidence: Confidence::HighWithContext,
+                checksum_valid: None,
+            });
+        }
+    }
 }
 
 impl Default for Detector {
@@ -312,6 +364,45 @@ mod tests {
                      "신한은행 110-123-456789", "농협 302-1234-5678-91"] {
             assert_eq!(types(acct), vec!["BANK_ACCOUNT"], "{acct}");
         }
+    }
+
+    fn found(text: &str) -> Vec<(&'static str, String)> {
+        Detector::new().detect(text).into_iter().map(|m| (m.entity_type.as_str(), m.matched_text)).collect()
+    }
+
+    #[test]
+    fn bank_account_spaced_or_with_short_bank_name() {
+        for (text, acct) in [
+            ("국민 379 903261 23923으로 보내 주세요", "379 903261 23923"),
+            ("602 719 468570 신한으로 부탁해", "602 719 468570"),
+            ("경남 509-7664-9612-60가 맞나요?", "509-7664-9612-60"),
+            ("새마을 9593-7390-6507-9로 보내 줘", "9593-7390-6507-9"),
+            ("신한 110 123 456789 30000원 보냈어", "110 123 456789"),
+            ("계좌번호 좀 다시 불러 주실 수 있을까요?\n네, 잠시만요.\n8284-48-2431911이에요.", "8284-48-2431911"),
+        ] {
+            assert_eq!(found(text), vec![("BANK_ACCOUNT", acct.to_string())], "{text}");
+        }
+    }
+
+    #[test]
+    fn numbers_near_deposit_talk_are_not_all_accounts() {
+        for text in [
+            "입금 확인했습니다. 감사합니다. 주문번호 1234-5678-901234 건은 내일 출고됩니다",
+            "환불금은 내일 입금됩니다. 이의신청은 080-209-2851로 해 주세요",
+            "입금액은 1000 2000 3000 4000 순서입니다. 우리 팀 점수는 10 20 30 40 50",
+            "측정값 1234 5678 9012 하나 더 추가",
+        ] {
+            assert!(!types(text).contains(&"BANK_ACCOUNT"), "{text}: {:?}", found(text));
+        }
+    }
+
+    #[test]
+    fn driver_license_without_keyword() {
+        assert_eq!(found("네, 28-22-413008-22입니다."), vec![("DRIVER_LICENSE", "28-22-413008-22".to_string())]);
+        assert_eq!(found("일단 경북 08-958517-58 먼저 등록해 주세요."), vec![("DRIVER_LICENSE", "경북 08-958517-58".to_string())]);
+        // 지역 번호는 11~28
+        assert!(types("부품 31-22-413008-22 재고").is_empty());
+        assert!(types("부품 08-958517-58 재고").is_empty());
     }
 
     #[test]
