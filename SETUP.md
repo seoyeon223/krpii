@@ -130,14 +130,14 @@ Anthropic 가상키는 `base_url=https://krpii-gateway.<your-subdomain>.workers.
 
 인명·주소까지 가려야 할 때만 필요합니다. 두 방법 중 하나를 고르세요.
 
-| | 내장 모델 (newmean small) | NER 서버 (KoELECTRA) |
+| | 내장 모델 (krpii-ner-ko) | NER 서버 (KoELECTRA) |
 |---|---|---|
 | 텍스트가 가는 곳 | Worker 밖으로 나가지 않음 | 직접 띄운 서버 |
-| 인명 재현율: 합성 업무 문서 / 실제 문장 | 92% / 69% | 69% / 81% |
-| 이름 없는 실제 문장을 잘못 가린 비율 | 8.8% | 1.8% |
+| 인명 재현율: 합성 업무 문서 / 실제 문장 | 93% / 94% | 69% / 81% |
+| 이름 없는 실제 문장을 잘못 가린 비율 | 4.3% | 1.8% |
 | 도로명·동호수까지 주소 | 가림 (합성 데이터) | 못 가림 |
 | 필요한 것 | Workers 유료 요금제 (무료는 요청당 CPU 10ms) | 서버 운영 |
-| 한계 | 1,000자당 약 0.6초, 요청당 30,000자 | 요청 시간 5초 |
+| 한계 | 1,000자당 약 0.9초, 요청당 24,000자 | 요청 시간 5초 |
 
 측정 방법은 [benchmark/README.md](./benchmark/README.md#실제-문장으로-재기--klue)에 있습니다. 쓰려는 문서로 직접 비교해 보고 고르는 것을 권합니다.
 
@@ -151,7 +151,7 @@ npm run deploy:ner    # 배포
 
 - `NER_SERVICE_URL`이 설정돼 있으면 서버가 우선합니다. 내장 모델을 쓰려면 지우세요.
 - 다시 `npm run deploy`로 배포하면 모델이 빠지고, `balanced` 키는 503을 받습니다.
-- 모델은 빌드할 때 Hugging Face에서 고정 버전을 받아 SHA-256을 확인합니다. 접속할 수 없는 환경에서는 파일을 미리 받아 `NER_MODEL_DIR`로 지정하세요. 프록시를 거쳐야 하면 `NODE_USE_ENV_PROXY=1`을 붙이세요(Node 22.21+).
+- 모델은 저장소에 들어 있고, 토크나이저는 빌드할 때 Hugging Face에서 고정 버전을 받습니다. 둘 다 SHA-256을 확인합니다. 접속할 수 없는 환경에서는 토크나이저(`tokenizer.web.json`)를 미리 받아 `NER_MODEL_DIR`로 지정하세요. 프록시를 거쳐야 하면 `NODE_USE_ENV_PROXY=1`을 붙이세요(Node 22.21+).
 - 이미 검사한 메시지는 결과를 Worker 메모리에서 재사용합니다(원문은 남기지 않음). 끄려면 `[vars]`에 `KRPII_NER_CACHE = "off"`를 넣으세요.
 - 요청당 길이 한도는 `[vars]`의 `KRPII_NER_MAX_CHARS`로 바꿉니다. 늘리려면 `[limits] cpu_ms`(기본 30초)도 함께 늘리세요.
 

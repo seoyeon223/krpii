@@ -1,17 +1,17 @@
 /**
- * Stage 2 — 내장 이름·주소 모델 (newmean-ai/pii small, Apache-2.0).
+ * Stage 2 — 내장 이름·주소 모델 (models/krpii-ner-ko: newmean-ai/pii large를 한국어 문장으로 추가 학습).
  *
  * Worker 안에서 돌기 때문에 balanced 모드에서도 탐지 중 텍스트가 Worker 밖으로 나가지 않는다.
- * 준비: `npm run build:ner` → src/ner-model/ (모델 7.1MB, 토크나이저 0.8MB).
+ * 준비: `npm run build:ner` → src/ner-model/ (모델 15.5MB, 토크나이저 0.8MB).
  * src/index.builtin-ner.ts로 배포할 때만 등록된다. 기본 진입점(src/index.ts)에는 모델이 들어가지 않는다.
  *
- * 비용: 텍스트 길이에 비례하는 CPU 시간 (로컬 workerd 실측 약 0.65ms/자). 무료 요금제의 요청당 10ms로는
+ * 비용: 텍스트 길이에 비례하는 CPU 시간 (로컬 workerd 실측 약 0.85ms/자). 무료 요금제의 요청당 10ms로는
  * 돌지 않는다. 너무 긴 요청이 CPU 한도에 걸려 죽지 않도록 길이를 먼저 확인한다 (NerInputTooLongError).
  */
 
 import type { Env, PiiMatch } from '../types';
 import { detectDomainPatterns } from './domain-rules';
-import { isLikelyCommonWord } from './name-filter';
+import { isLikelyCommonWord, minNameMargin } from './name-filter';
 import { clearNerCache, getCached, nerCacheKey, putCached } from './ner-cache';
 import { redactSpans } from './redact';
 
@@ -28,7 +28,7 @@ export interface LocalNerSource {
 }
 
 /** 요청 하나에서 내장 모델로 검사할 최대 글자 수. 기본 CPU 한도 30초의 약 2/3에 해당 */
-export const DEFAULT_MAX_CHARS = 30_000;
+export const DEFAULT_MAX_CHARS = 24_000;
 
 export class NerInputTooLongError extends Error {
   constructor(readonly length: number, readonly max: number) {
@@ -59,8 +59,10 @@ function load(): Promise<LocalRedactor> {
   if (!registered) return Promise.reject(new Error('built-in NER model is not registered'));
   const { createRedactor, model, tokenizer, wasm } = registered;
   loading = createRedactor({
-    size: 'small',
+    size: 'large',
     labels: ['PERSON', 'ADDRESS'],
+    acceptSpan: (text: string, s: { start: number; end: number; label: string }, margin: number) =>
+      s.label !== 'PERSON' || margin >= minNameMargin(text, s.start, s.end),
     strictShortNames: true,
     cache: false,
     verify: false, // SHA-256은 빌드할 때 확인한다 (scripts/build-ner.mjs)
