@@ -4,7 +4,7 @@
 |---|---|---|
 | [1. 로컬 실행](#1-로컬-실행) | WASM 빌드, 테스트, 로컬 Workers 런타임 | 15분 |
 | [2. Cloudflare 배포 + 실제 LLM 호출](#2-cloudflare-배포--실제-llm-호출) | KV/D1, 시크릿, 가상키 발급 | 30분 |
-| [3. NER 서버 연결 (선택)](#3-ner-서버-연결-선택) | 인명·주소 마스킹 (`balanced` 모드) | 30분+ |
+| [3. 이름·주소 탐지 (선택)](#3-이름주소-탐지-선택) | 인명·주소 마스킹 (`balanced` 모드) | 5분 (내장 모델) / 30분+ (NER 서버) |
 
 ---
 
@@ -121,11 +121,39 @@ Anthropic 가상키는 `base_url=https://krpii-gateway.<your-subdomain>.workers.
 
 ---
 
-## 3. NER 서버 연결 (선택)
+## 3. 이름·주소 탐지 (선택)
 
-인명·주소까지 가려야 할 때만 필요합니다. **NER 서버로 텍스트(Stage 1 번호는 지운 상태)가 전송된다**는 점을 먼저 확인하세요 → [SECURITY.md](./SECURITY.md#ner-서버-위치--데이터-한국-체류-문구-삭제)
+인명·주소까지 가려야 할 때만 필요합니다. 두 방법 중 하나를 고르세요.
 
-### Fly.io (도쿄 리전)
+| | 내장 모델 (newmean small) | NER 서버 (KoELECTRA) |
+|---|---|---|
+| 텍스트가 가는 곳 | Worker 밖으로 나가지 않음 | 직접 띄운 서버 |
+| 인명 재현율: 합성 업무 문서 / 실제 문장 | 92% / 69% | 69% / 81% |
+| 이름 없는 실제 문장을 잘못 가린 비율 | 8.8% | 1.8% |
+| 도로명·동호수까지 주소 | 가림 (합성 데이터) | 못 가림 |
+| 필요한 것 | Workers 유료 요금제 (무료는 요청당 CPU 10ms) | 서버 운영 |
+| 한계 | 1,000자당 약 0.6초, 요청당 30,000자 | 요청 시간 5초 |
+
+측정 방법은 [benchmark/README.md](./benchmark/README.md#실제-문장으로-재기--klue)에 있습니다. 쓰려는 문서로 직접 비교해 보고 고르는 것을 권합니다.
+
+### 방법 A: 내장 모델
+
+```bash
+cd krpii-gateway
+npm run dev:ner       # 로컬 확인
+npm run deploy:ner    # 배포
+```
+
+- `NER_SERVICE_URL`이 설정돼 있으면 서버가 우선합니다. 내장 모델을 쓰려면 지우세요.
+- 다시 `npm run deploy`로 배포하면 모델이 빠지고, `balanced` 키는 503을 받습니다.
+- 모델은 빌드할 때 Hugging Face에서 고정 버전을 받아 SHA-256을 확인합니다. 접속할 수 없는 환경에서는 파일을 미리 받아 `NER_MODEL_DIR`로 지정하세요.
+- 요청당 길이 한도는 `[vars]`의 `KRPII_NER_MAX_CHARS`로 바꿉니다. 늘리려면 `[limits] cpu_ms`(기본 30초)도 함께 늘리세요.
+
+### 방법 B: NER 서버
+
+**NER 서버로 텍스트(Stage 1 번호는 지운 상태)가 전송된다**는 점을 먼저 확인하세요 → [SECURITY.md](./SECURITY.md#ner-서버-위치--데이터-한국-체류-문구-삭제)
+
+#### Fly.io (도쿄 리전)
 
 ```bash
 cd krpii-ner
@@ -134,7 +162,7 @@ fly secrets set NER_API_KEY=$(openssl rand -hex 32)
 fly deploy     # 첫 빌드 때 모델 다운로드
 ```
 
-### 국내 리전에 직접 호스팅
+#### 국내 리전에 직접 호스팅
 
 `krpii-ner/Dockerfile`은 일반 컨테이너 이미지이므로 AWS 서울, NCP 등 어디서든 실행할 수 있습니다. 메모리는 512MB 이상을 권장합니다.
 
@@ -143,7 +171,7 @@ docker build -t krpii-ner krpii-ner
 docker run -p 8080:8080 -e NER_API_KEY=... krpii-ner
 ```
 
-### 게이트웨이에 연결
+#### 게이트웨이에 연결
 
 `wrangler.toml`의 `[vars]`에 `NER_SERVICE_URL = "https://..."`을 추가하고:
 
@@ -163,6 +191,8 @@ npx wrangler deploy
 | `wasm-opt` 검증 실패 | `krpii-detect/Cargo.toml`의 `wasm-opt` 플래그 확인 (bulk-memory 활성화) |
 | KV/D1 접근 에러 | `wrangler.toml`에 placeholder ID가 남아 있음 |
 | 인증된 요청이 500 | `KRPII_MASTER_KEY`가 가상키를 만들 때와 다름 |
+| `ner_unavailable` (503) | `balanced` 키인데 `NER_SERVICE_URL`도 없고 `deploy:ner`로 배포하지도 않음, 또는 NER 서버 장애 |
+| `ner_input_too_long` (413) | 내장 모델의 요청당 길이 한도 초과. 대화를 줄이거나 `KRPII_NER_MAX_CHARS` 조정 |
 | NER 서버 OOM | 메모리 512MB 이상 |
 
 막히면 [Issues](https://github.com/seoyeon223/krpii/issues)에 에러 메시지와 환경을 남겨 주세요. 응답은 best-effort입니다.

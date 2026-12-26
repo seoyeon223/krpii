@@ -73,7 +73,7 @@
 새 기능/버그 수정에는 테스트 추가:
 
 ```bash
-# Gateway (최초 1회 npm run build:wasm)
+# Gateway (최초 1회 npm run build:wasm && npm run build:ner)
 cd krpii-gateway && npm test
 
 # NER 서버

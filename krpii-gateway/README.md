@@ -34,7 +34,7 @@ client = Anthropic(
 3. 요청 본문 **전체**를 순회해서(`src/lib/body.ts`) **하나의 `MaskingSession`**으로 마스킹
    - `messages`·`system` 아래(텍스트, `tool_result`, `tool_use.input`, `tool_calls` 인자 JSON, `document`) → Stage 1 + NER
    - 그 밖의 필드(`metadata`, `tools` 등)와 숫자 값 → Stage 1
-   - NER은 요청당 한 번 호출 (텍스트를 이어 붙여 보냄)
+   - NER 서버는 요청당 한 번 호출 (텍스트를 이어 붙여 보냄). 내장 모델은 텍스트마다 검사
    - 이미지·PDF·오디오·`thinking`은 검사하지 않고 `X-KrPII-Unscanned` 헤더로 알림
 4. PII가 있고 `stream: true`면 비스트리밍으로 받아서 SSE 한 번에 반환 (`X-KrPII-Downgraded` 헤더). 토큰이 스트림 청크 경계에서 잘리면 복원이 안 되기 때문
 5. 업스트림 응답에서 **이 세션이 발급한 토큰만** 복원 (텍스트와 도구 호출 인자. `thinking`은 제외)
@@ -47,7 +47,7 @@ client = Anthropic(
 | 필드 | 값 | 설명 |
 |---|---|---|
 | `detection_mode` | `fast` | Stage 1(WASM)만. 탐지 중 텍스트가 Worker 밖으로 나가지 않음 |
-| | `balanced` | + NER 서버. Stage 1 영역을 `#`로 지운 텍스트를 전송 |
+| | `balanced` | + 이름·주소. Stage 1 영역을 `#`로 지운 텍스트를 NER 서버로 보내거나(`NER_SERVICE_URL`), 내장 모델로 Worker 안에서 검사 (`npm run deploy:ner`) |
 | | `thorough` | `balanced`와 같음 (하위 호환) |
 | `block_on_pii` | `false` | 마스킹 후 진행 |
 | | `true` | PII가 있으면 403으로 차단 |
@@ -59,6 +59,7 @@ client = Anthropic(
 ```bash
 npm ci
 npm run build:wasm   # Rust + wasm-pack 필요 → src/wasm/
+npm run build:ner    # 내장 이름·주소 모델 → src/ner-model/ (테스트와 타입 검사에 필요)
 npm test             # vitest (격리 재현 테스트 포함)
 npm run typecheck
 npm run dev          # 로컬 workerd
@@ -68,9 +69,13 @@ node scripts/demo.mjs
 | 파일 | 역할 |
 |---|---|
 | `src/index.ts` | Worker 진입점. `.wasm`을 import해서 Stage 1에 등록 |
+| `src/index.builtin-ner.ts` | 이름·주소 모델을 내장한 진입점 (`dev:ner`, `deploy:ner`) |
 | `src/app.ts` | Hono 라우팅 (테스트가 직접 import) |
 | `src/lib/stage1.ts` | WASM 호출. 미초기화 시 예외 (fail-closed) |
 | `src/lib/detection.ts` | 모드별 파이프라인, NER 호출, 병합 |
+| `src/lib/ner-local.ts` | 내장 모델 로드·호출, 길이 한도 |
+| `src/lib/name-filter.ts` | 이름으로 잘못 찾은 일반 단어 거르기 |
+| `src/lib/domain-rules.ts` | 의료·금융 번호 규칙 (`krpii-ner/app/domain_rules.py`와 같은 규칙) |
 | `src/lib/body.ts` | 요청 본문 전체 순회 · 마스킹, 응답 복원 |
 | `src/lib/masking.ts` | `MaskingSession`, `unmask` |
 | `src/lib/crypto.ts` | 봉투 암호화 (AES-256-GCM) |

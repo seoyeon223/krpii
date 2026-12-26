@@ -1,7 +1,8 @@
 /**
  * 업스트림을 부르기 전에 요청을 막는 검사 두 가지 (OpenAI·Anthropic 핸들러 공통).
  *
- *   maskOrReject    : 본문 마스킹. balanced 모드에서 NER을 쓸 수 없으면 503 (fail-closed)
+ *   maskOrReject    : 본문 마스킹. balanced 모드에서 NER을 쓸 수 없으면 503 (fail-closed),
+ *                     내장 모델이 한 요청에서 검사할 수 있는 길이를 넘으면 413
  *   reserveOrReject : 일일 예산 예약. 한도를 넘으면 429, 예산 카운터에 닿지 못하면 503 (fail-closed)
  */
 
@@ -18,11 +19,12 @@ import {
 } from './budget';
 import { NerUnavailableError } from './detection';
 import type { MaskingSession } from './masking';
+import { NerInputTooLongError } from './ner-local';
 
 type Upstream = 'openai' | 'anthropic';
 type Ctx = Context<{ Bindings: Env; Variables: { ctx: RequestContext; realKey: string } }>;
 
-function errorResponse(c: Ctx, status: 429 | 503, type: string, message: string): Response {
+function errorResponse(c: Ctx, status: 413 | 429 | 503, type: string, message: string): Response {
   return c.json({ error: { type, message } }, status);
 }
 
@@ -41,6 +43,15 @@ export async function maskOrReject(
   } catch (err) {
     if (!(err instanceof NerUnavailableError)) throw err;
     console.error(String(err));
+    if (err.cause instanceof NerInputTooLongError) {
+      await logAuditEvent(c.env, ctx, { upstream, model, matches: [], status: 413, blocked_reason: 'ner_input_too_long' });
+      return errorResponse(
+        c,
+        413,
+        'ner_input_too_long',
+        `Request blocked: ${err.cause.length} characters exceed the ${err.cause.max} that name/address detection can check in one request, so it was not sent. Shorten the conversation.`,
+      );
+    }
     await logAuditEvent(c.env, ctx, { upstream, model, matches: [], status: 503, blocked_reason: 'ner_unavailable' });
     return errorResponse(
       c,

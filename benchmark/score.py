@@ -27,6 +27,7 @@ RES = HERE / "results"
 SYSTEMS = [
     ("stage1", "KrPII Stage 1 (Rust/WASM)"),
     ("stage1_ner", "KrPII Stage 1 + NER"),
+    ("stage1_ner_local", "KrPII Stage 1 + 내장 모델"),
     ("presidio_default", "Presidio (기본)"),
     ("presidio_kr", "Presidio + 한국 인식기"),
 ]

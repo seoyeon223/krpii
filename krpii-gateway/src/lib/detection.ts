@@ -3,11 +3,13 @@
  *
  * 모드별 동작:
  *   fast      : Stage 1만. 탐지 과정에서 텍스트가 게이트웨이(Worker) 밖으로 나가지 않는다.
- *   balanced  : Stage 1 + Stage 2. NER 서버로 텍스트가 전송된다. 단, Stage 1이 찾은 PII는
- *               같은 길이의 '#'로 지운 뒤 보낸다 (SECURITY.md "NER 서버 위치" 참고).
+ *   balanced  : Stage 1 + Stage 2. Stage 1이 찾은 PII를 같은 길이의 '#'로 지운 텍스트를 아래 중 하나로 검사한다.
+ *                 - NER_SERVICE_URL이 있으면 NER 서버로 보낸다 (SECURITY.md "NER 서버 위치" 참고)
+ *                 - 없고 내장 모델이 등록됐으면(src/index.builtin-ner.ts) Worker 안에서 검사한다
+ *                 - 둘 다 없으면 설정 누락으로 보고 요청을 거부한다
  *   thorough  : balanced와 동일하게 동작한다.
  *
- * NER 서버 장애 시 (balanced/thorough):
+ * NER 장애 시 (balanced/thorough):
  *   기본은 NerUnavailableError를 던져 요청을 거부한다 (fail-closed). 그대로 진행하면 이름·주소가
  *   가려지지 않은 채 LLM으로 넘어가기 때문이다. 가상키에 ner_fail_open=true를 둔 경우에만
  *   Stage 1 결과로 진행한다 (가용성 우선, 부분 fail-open).
@@ -18,7 +20,11 @@
  */
 
 import type { Env, PiiMatch } from '../types';
+import { detectLocalNer, hasLocalNer } from './ner-local';
+import { redactSpans } from './redact';
 import { detectStage1 } from './stage1';
+
+export { redactSpans };
 
 export type DetectionMode = 'fast' | 'balanced' | 'thorough';
 
@@ -30,7 +36,7 @@ export interface DetectOptions {
 /** balanced 모드에서 NER 서버를 쓸 수 없을 때. 핸들러는 503으로 응답한다. */
 export class NerUnavailableError extends Error {
   constructor(cause: unknown) {
-    super(`NER service unavailable: ${String(cause)}`);
+    super(`NER service unavailable: ${String(cause)}`, { cause });
     this.name = 'NerUnavailableError';
   }
 }
@@ -57,19 +63,17 @@ export async function detectPii(
   // Stage 2: 한국어 NER (이름, 주소, 기관). 장애 시 기본은 요청 거부 (onNerFailure)
   // 데이터 최소화: Stage 1이 이미 찾은 번호류는 NER 서버로 보내지 않는다.
   // 같은 길이로 치환하므로 NER이 돌려준 오프셋은 원문에 그대로 쓸 수 있다.
-  const stage2 = await detectStage2NER(redactSpans(text, stage1), env).catch((err) => onNerFailure(err, opts));
+  const red = redactSpans(text, stage1);
+  const stage2 = await (
+    useLocalNer(env) ? detectLocalNer([red], env).then((r) => r[0]) : detectStage2NER(red, env)
+  ).catch((err) => onNerFailure(err, opts));
 
   return mergeMatches([...stage1, ...stage2]);
 }
 
-/** 매치 영역을 같은 길이의 '#'로 덮는다 (UTF-16 길이 보존). */
-export function redactSpans(text: string, matches: PiiMatch[]): string {
-  if (matches.length === 0) return text;
-  const chars = text.split('');
-  for (const m of matches) {
-    for (let i = m.start; i < m.end && i < chars.length; i++) chars[i] = '#';
-  }
-  return chars.join('');
+/** NER 서버 주소가 있으면 서버가 우선 (이미 서버를 쓰는 배포의 동작을 바꾸지 않는다) */
+function useLocalNer(env: Env): boolean {
+  return !env.NER_SERVICE_URL && hasLocalNer();
 }
 
 /**
@@ -142,6 +146,16 @@ export async function detectMany(
 ): Promise<PiiMatch[][]> {
   const stage1 = items.map((it) => detectStage1(it.text));
   if (mode === 'fast') return stage1;
+
+  if (useLocalNer(env)) {
+    const deep = items.flatMap((it, i) => (it.deep && it.text.trim().length >= 2 ? [i] : []));
+    const found = await detectLocalNer(deep.map((i) => redactSpans(items[i].text, stage1[i])), env).catch((err) => {
+      onNerFailure(err, opts);
+      return [];
+    });
+    const local = new Map(deep.map((i, k) => [i, found[k] ?? []]));
+    return items.map((_, i) => mergeMatches([...stage1[i], ...(local.get(i) ?? [])]));
+  }
 
   // 이어 붙일 묶음 만들기 (Stage 1이 찾은 영역은 '#'로 지운 텍스트)
   type Part = { idx: number; offset: number };

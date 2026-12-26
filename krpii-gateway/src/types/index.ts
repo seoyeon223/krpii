@@ -18,6 +18,8 @@ export interface Env {
   // vars
   KRPII_VERSION: string;
   NER_SERVICE_URL?: string;
+  /** 내장 이름·주소 모델이 요청 하나에서 검사할 최대 글자 수 (기본 30000, lib/ner-local.ts) */
+  KRPII_NER_MAX_CHARS?: string;
   /** 일일 예산용 모델 가격표 (JSON, lib/budget.ts 참고). 없으면 비싼 기본 단가 */
   KRPII_PRICING?: string;
   /** 요청에 최대 출력 토큰이 없을 때 예산 예약에 쓰는 값 (기본 4096) */

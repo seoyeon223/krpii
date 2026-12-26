@@ -1,0 +1,141 @@
+/**
+ * Stage 2 — 내장 이름·주소 모델 (newmean-ai/pii small, Apache-2.0).
+ *
+ * Worker 안에서 돌기 때문에 balanced 모드에서도 탐지 중 텍스트가 Worker 밖으로 나가지 않는다.
+ * 준비: `npm run build:ner` → src/ner-model/ (모델 7.1MB, 토크나이저 0.8MB).
+ * src/index.builtin-ner.ts로 배포할 때만 등록된다. 기본 진입점(src/index.ts)에는 모델이 들어가지 않는다.
+ *
+ * 비용: 텍스트 길이에 비례하는 CPU 시간 (로컬 workerd 실측 약 0.65ms/자). 무료 요금제의 요청당 10ms로는
+ * 돌지 않는다. 너무 긴 요청이 CPU 한도에 걸려 죽지 않도록 길이를 먼저 확인한다 (NerInputTooLongError).
+ */
+
+import type { Env, PiiMatch } from '../types';
+import { detectDomainPatterns } from './domain-rules';
+import { isLikelyCommonWord } from './name-filter';
+import { redactSpans } from './redact';
+
+/** SDK(src/ner-model/sdk.js)에서 쓰는 부분만 */
+interface LocalRedactor {
+  detect(text: string): Promise<Array<{ start: number; end: number; label: string }>>;
+}
+
+export interface LocalNerSource {
+  createRedactor(options: Record<string, unknown>): Promise<LocalRedactor>;
+  model: ArrayBuffer | Uint8Array;
+  tokenizer: ArrayBuffer | Uint8Array;
+  wasm: WebAssembly.Module;
+}
+
+/** 요청 하나에서 내장 모델로 검사할 최대 글자 수. 기본 CPU 한도 30초의 약 2/3에 해당 */
+export const DEFAULT_MAX_CHARS = 30_000;
+
+export class NerInputTooLongError extends Error {
+  constructor(readonly length: number, readonly max: number) {
+    super(`NER input too long: ${length} > ${max}`);
+    this.name = 'NerInputTooLongError';
+  }
+}
+
+let registered: LocalNerSource | null = null;
+let loading: Promise<LocalRedactor> | null = null;
+
+export function registerLocalNer(source: LocalNerSource | null): void {
+  registered = source;
+  loading = null;
+}
+
+export function hasLocalNer(): boolean {
+  return registered !== null;
+}
+
+/**
+ * 모델은 isolate마다 한 번만 올린다. 네트워크·스토리지 I/O가 없는 Promise라서 여러 요청이 함께 기다려도 된다
+ * (Workers는 한 요청의 I/O를 다른 요청이 기다리는 것을 막는다. 그래서 Response 대신 단순 객체를 돌려준다).
+ */
+function load(): Promise<LocalRedactor> {
+  if (loading) return loading;
+  if (!registered) return Promise.reject(new Error('built-in NER model is not registered'));
+  const { createRedactor, model, tokenizer, wasm } = registered;
+  loading = createRedactor({
+    size: 'small',
+    labels: ['PERSON', 'ADDRESS'],
+    strictShortNames: true,
+    cache: false,
+    verify: false, // SHA-256은 빌드할 때 확인한다 (scripts/build-ner.mjs)
+    modelUrl: 'bundled/',
+    fetch: async (url: string) => ({
+      ok: true,
+      headers: { get: () => null },
+      body: null,
+      arrayBuffer: async () => (url.endsWith('.json') ? tokenizer : model),
+    }),
+    wasmModule: wasm,
+  }).catch((err) => {
+    loading = null; // 다음 요청에서 다시 시도
+    throw err;
+  });
+  return loading;
+}
+
+function maxChars(env: Env): number {
+  const n = Number(env.KRPII_NER_MAX_CHARS);
+  return Number.isFinite(n) && n > 0 ? n : DEFAULT_MAX_CHARS;
+}
+
+/** 모델은 확률을 주지 않는다. Stage 1(체크섬·형식)과 겹치면 Stage 1이 이기도록 낮은 값을 쓴다 */
+const MODEL_CONFIDENCE = 0.8;
+
+/** 모델이 가끔 주소로 찾는 금액 ("701,100원") */
+const AMOUNT = /^\s*\d[\d,.]*\s*원?\s*$/;
+
+/** `texts`는 Stage 1이 찾은 영역을 '#'로 지운 텍스트. 결과는 각 텍스트의 UTF-16 오프셋 */
+export async function detectLocalNer(texts: string[], env: Env): Promise<PiiMatch[][]> {
+  const total = texts.reduce((n, t) => n + t.length, 0);
+  const max = maxChars(env);
+  if (total > max) throw new NerInputTooLongError(total, max);
+  const model = await load();
+  const out: PiiMatch[][] = [];
+  for (const original of texts) {
+    // 규칙으로 찾은 번호를 먼저 지우면 모델 결과와 겹치지 않는다
+    const domain = detectDomainPatterns(original);
+    const text = redactSpans(original, domain);
+    const found: PiiMatch[] = [];
+    for (const s of await model.detect(text)) {
+      if (s.label === 'PERSON' && isLikelyCommonWord(text, s.start, s.end)) continue;
+      if (s.label === 'ADDRESS' && AMOUNT.test(text.slice(s.start, s.end))) continue;
+      for (const [start, end] of outsideRedacted(text, s.start, s.end)) {
+        found.push({
+          entity_type: s.label,
+          start,
+          end,
+          matched_text: text.slice(start, end),
+          confidence: MODEL_CONFIDENCE,
+          source: 'ner',
+        });
+      }
+    }
+    out.push([...domain, ...found]);
+  }
+  return out;
+}
+
+/**
+ * 모델이 찾은 범위에서 Stage 1이 지운 '#' 구간을 뺀 조각들.
+ * 그대로 병합하면 "주소 ### 동호수"처럼 번호를 품은 범위가 Stage 1 매치로 통째로 바뀌어 나머지가 샌다.
+ */
+export function outsideRedacted(text: string, start: number, end: number): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  const add = (from: number, to: number) => {
+    const piece = text.slice(from, to);
+    if (!/[\p{L}\p{N}]/u.test(piece)) return;
+    const lead = piece.length - piece.trimStart().length;
+    out.push([from + lead, from + piece.trimEnd().length]);
+  };
+  let pos = start;
+  for (const m of text.slice(start, end).matchAll(/#{2,}/g)) {
+    add(pos, start + m.index);
+    pos = start + m.index + m[0].length;
+  }
+  add(pos, end);
+  return out;
+}
