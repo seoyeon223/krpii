@@ -23,6 +23,7 @@ import type { Env, PiiMatch } from '../types';
 import { detectLocalNer, hasLocalNer } from './ner-local';
 import { redactSpans } from './redact';
 import { detectStage1 } from './stage1';
+import { stripZeroWidth } from './zero-width';
 
 export { redactSpans };
 
@@ -82,7 +83,8 @@ function useLocalNer(env: Env): boolean {
  * Stage 2: 외부 NER 서비스 호출 (krpii-ner, FastAPI + KoELECTRA).
  * 5초 타임아웃.
  */
-async function detectStage2NER(text: string, env: Env): Promise<PiiMatch[]> {
+async function detectStage2NER(original: string, env: Env): Promise<PiiMatch[]> {
+  const { text, restore } = stripZeroWidth(original);
   if (!env.NER_SERVICE_URL) throw new Error('NER_SERVICE_URL not configured');
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5000);
@@ -99,7 +101,7 @@ async function detectStage2NER(text: string, env: Env): Promise<PiiMatch[]> {
     });
     if (!res.ok) throw new Error(`NER ${res.status}`);
     const data = (await res.json()) as { matches: PiiMatch[] };
-    return alignNerMatches(text, data.matches);
+    return restore(alignNerMatches(text, data.matches));
   } finally {
     clearTimeout(timeout);
   }

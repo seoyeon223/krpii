@@ -68,6 +68,17 @@ describe('내장 모델: 게이트웨이 경로', () => {
     expect(sent[0]).toContain('배송을 요청했습니다');
   });
 
+  it('이름과 주소에 제로폭 문자가 끼어 있어도 가린다', async () => {
+    const sent = stubUpstream();
+    const z = (v: string) => [...v].join('\u200b');
+    const name = z('반석태');
+    const address = z('서울특별시 강남구 새솔길 175');
+    await app.request('/v1/chat/completions', ask(`고객 ${name}님이 ${address}로 배송을 요청했습니다.`), await localEnv());
+    const body = sent[0].replaceAll('\u200b', '');
+    for (const pii of ['반석태', '새솔길']) expect(body).not.toContain(pii);
+    expect(body).toContain('배송을 요청했습니다');
+  });
+
   it('NER_SERVICE_URL이 있으면 서버를 쓴다 (서버가 죽어도 내장 모델로 바꾸지 않고 503)', async () => {
     const sent = stubUpstream();
     const res = await app.request('/v1/chat/completions', ask(PROMPT), await localEnv({ NER_SERVICE_URL: 'http://ner.invalid' }));

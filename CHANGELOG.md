@@ -23,6 +23,7 @@
 - `krpii-landing/`: 상업화 시도 당시의 랜딩 페이지 시안. 요금제와 다른 도구 비교 문구가 현재 프로젝트와 맞지 않는다
 
 ### Security
+- **제로폭 문자가 낀 이름·주소를 놓치던 문제.** 제로폭 문자 제거가 Stage 1(Rust)에만 있어서, 이름·주소 모델과 NER 서버는 원문을 그대로 받았다. 모델 앞에서 빼고 찾은 위치를 원문으로 되돌린다 (`lib/zero-width.ts`). 파일 가리기 웹페이지에도 적용된다
 - **NER 장애 시 fail-closed.** balanced 모드에서 NER이 실패하면 Stage 1 결과만으로 진행해 이름·주소가 그대로 나가던 문제. 기본은 503 `ner_unavailable`(업스트림 호출 없음), 키별 `ner_fail_open`으로 예전 동작 선택 (`lib/detection.ts`, `lib/guards.ts`, `create-vkey.mjs --ner-fail-open`). NER 서버도 모델 오류를 200 대신 503으로 알림 (`krpii-ner/app/main.py`)
 - **일일 예산 하드 한도.** 사용액이 이미 한도를 넘었는지만 보던 소프트 한도(동시 요청이 함께 통과, KV 합산 누락)를 Durable Object `BudgetCounter`의 예약·정산으로 교체. 업스트림 호출 전에 최대 비용을 예약하고, 응답 후 실제 비용으로 정산. OpenAI 요청에 출력 상한이 없으면 예산 키에만 `max_completion_tokens` 주입. `BUDGET` 바인딩이 없으면 예산 키는 503 (`lib/budget.ts`, `lib/budget-counter.ts`, `wrangler.toml`)
 - **도구 호출 경로 검사.** Anthropic `tool_result`·`tool_use.input`·`document`, OpenAI `tool_calls` 인자(JSON 문자열), `metadata` 등 그 밖의 필드를 검사하지 않던 문제. 필드를 골라 읽는 대신 본문 전체를 순회 (`lib/body.ts`). 응답의 도구 호출 인자 속 토큰도 복원. 검사할 수 없는 부분(이미지·PDF·thinking)은 `X-KrPII-Unscanned` 헤더로 알림

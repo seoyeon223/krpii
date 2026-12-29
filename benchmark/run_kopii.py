@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import time
 from pathlib import Path
 
 from ko_pii import Anonymizer, ProcessingMode
@@ -46,15 +48,19 @@ def main() -> None:
         options = dict(secondary_detector=detector, merge_mode="role_split", role_split_labels=detector.labels)
     engine = Anonymizer(mode=ProcessingMode.STRICT, strategy="redact", **options)
 
+    engine.process("워밍업 문장입니다.")
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         for line in open(args.input, encoding="utf-8"):
             d = json.loads(line)
+            t0 = time.perf_counter()
+            found = engine.process(d["text"]).detections
+            ms = (time.perf_counter() - t0) * 1000
             preds = [
                 {"type": TYPE_MAP[r.detection.label], "start": r.detection.start, "end": r.detection.end}
-                for r in engine.process(d["text"]).detections
+                for r in found
                 if r.action.value == "BLOCK" and r.detection.label in TYPE_MAP
             ]
-            f.write(json.dumps({"id": d["id"], "preds": preds}) + "\n")
+            f.write(json.dumps({"id": d["id"], "preds": preds, **({"ms": round(ms, 3)} if os.environ.get("BENCH_MS") else {})}) + "\n")
     print(f"ko-pii done → {out}")
 
 
