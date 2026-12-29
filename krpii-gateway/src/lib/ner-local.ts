@@ -14,6 +14,7 @@ import { detectDomainPatterns } from './domain-rules';
 import { isLikelyCommonWord, minNameMargin } from './name-filter';
 import { clearNerCache, getCached, nerCacheKey, putCached } from './ner-cache';
 import { redactSpans } from './redact';
+import { stripZeroWidth } from './zero-width';
 
 /** SDK(src/ner-model/sdk.js)에서 쓰는 부분만 */
 interface LocalRedactor {
@@ -115,8 +116,9 @@ export async function detectLocalNer(texts: string[], env: Env, cacheScope?: str
   return out;
 }
 
-async function detectOne(original: string): Promise<PiiMatch[]> {
+async function detectOne(raw: string): Promise<PiiMatch[]> {
   const model = await load();
+  const { text: original, restore } = stripZeroWidth(raw);
   // 규칙으로 찾은 번호를 먼저 지우면 모델 결과와 겹치지 않는다
   const domain = detectDomainPatterns(original);
   const text = redactSpans(original, domain);
@@ -135,7 +137,7 @@ async function detectOne(original: string): Promise<PiiMatch[]> {
       });
     }
   }
-  return [...domain, ...found];
+  return restore([...domain, ...found]);
 }
 
 /**
