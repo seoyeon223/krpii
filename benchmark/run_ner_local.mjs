@@ -46,7 +46,7 @@ for (const [i, d] of docs.entries()) {
   times.push(performance.now() - t0);
   // score.py와 같은 단위(코드 포인트)로 바꾼다
   const cp = (u) => [...d.text.slice(0, u)].length;
-  lines.push(JSON.stringify({ id: d.id ?? i, preds: preds.map((p) => ({ type: p.entity_type, start: cp(p.start), end: cp(p.end) })) }));
+  lines.push(JSON.stringify({ id: d.id ?? i, preds: preds.map((p) => ({ type: p.entity_type, start: cp(p.start), end: cp(p.end) })), ms: +times.at(-1).toFixed(3) }));
 }
 writeFileSync(outPath, lines.join('\n') + '\n');
 times.sort((a, b) => a - b);

@@ -288,6 +288,30 @@ python benchmark/compare/score.py DIR > benchmark/results/compare.md
 
 Cloudflare Workers 안에서는 `Date.now()`가 CPU 실행 중에 멈춰 있어서(타이밍 공격 방지) `/demo/detect`의 `stage1_ms`는 측정값이 아니다. 위 수치는 Node에서 `performance.now()`로 잰 것이다.
 
+## 변형 입력·오탐률·소형 LLM 비교 — [`robustness/`](./robustness)
+
+이름과 주소의 변형(띄어쓰기, 붙여쓰기, 제로폭 문자), 일반 단어와 헷갈리는 낱말 90쌍, 개인정보가 없는 문장의 오탐률, 도구별 지연시간을 잰다. 단순 정규식([`run_regex.mjs`](./run_regex.mjs))과 소형 LLM Qwen3.5 2B([`run_llm.py`](./run_llm.py))도 함께 비교한다. 결과는 [`results/robustness.md`](./results/robustness.md)에 있다(2026-12-29, 4코어 Xeon 2.1GHz, GPU 없음).
+
+이 시험에서 제로폭 문자가 낀 이름(35%)과 주소(0%)를 놓치는 문제를 찾아 고쳤다. 정규화가 Stage 1에만 있고 이름·주소 모델은 원문을 그대로 받던 것이 원인이다([`zero-width.ts`](../krpii-gateway/src/lib/zero-width.ts)).
+
+`compare/prepare.py`로 `DIR`을 준비한 뒤:
+
+```bash
+python benchmark/robustness/generate.py DIR && cp benchmark/data/evasion.jsonl DIR/
+for t in kpb kdpii klue names addresses homographs evasion; do
+  node benchmark/run_regex.mjs DIR/$t.jsonl DIR/$t.regex.jsonl
+  node benchmark/run_stage1.mjs DIR/$t.jsonl DIR/$t.stage1.jsonl
+  node benchmark/run_ner_local.mjs DIR/$t.jsonl DIR/$t.krpii.jsonl
+  python benchmark/run_kopii.py DIR/$t.jsonl DIR/$t.kopii.jsonl
+  python benchmark/run_kopii.py DIR/$t.jsonl DIR/$t.kopii_veil.jsonl --veil veil-model
+  python benchmark/run_presidio.py DIR/$t.jsonl DIR/$t.presidio_ko.jsonl ko
+done
+python benchmark/run_llm.py q2b.gguf DIR/kpb.jsonl DIR/kpb.llm.jsonl 120   # 느리다. 일부만 잰다
+python benchmark/robustness/score.py DIR > benchmark/results/robustness.md
+```
+
+지연시간은 다른 작업 없이 하나씩 돌려야 비교할 수 있다. LLM은 업무 문서 앞 120건, 개인정보 없는 대화 200문장(무작위), 이름·주소 변형마다 앞 20개, 헷갈리는 낱말 전체를 쟀다.
+
 ## 실제 문장으로 재기 — [`klue/`](./klue)
 
 위 데이터셋은 템플릿으로 만든 업무 문서라서, 비슷한 합성 문장으로 학습한 모델에 유리하다. 그래서 KLUE-NER validation(실제 뉴스·영화평, 인명 정답 포함)으로 인명만 따로 쟀다.

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import sys
+import time
 from pathlib import Path
 
 from presidio_analyzer import AnalyzerEngine, RecognizerRegistry
@@ -84,13 +85,17 @@ def run(config: str, docs: list[dict], out: Path) -> None:
     engine = make()
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "w", encoding="utf-8", newline="\n") as f:
+        engine.analyze(text="워밍업 문장입니다.", language=language)
         for d in docs:
+            t0 = time.perf_counter()
+            found = engine.analyze(text=d["text"], language=language)
+            ms = (time.perf_counter() - t0) * 1000
             preds = [
                 # score_threshold는 기본값 0 그대로 (임계값 조정 없음)
                 {"type": TYPE_MAP.get(r.entity_type, r.entity_type), "start": r.start, "end": r.end}
-                for r in engine.analyze(text=d["text"], language=language)
+                for r in found
             ]
-            f.write(json.dumps({"id": d["id"], "preds": preds}, ensure_ascii=False) + "\n")
+            f.write(json.dumps({"id": d["id"], "preds": preds, "ms": round(ms, 3)}, ensure_ascii=False) + "\n")
     print(f"presidio_{config} done → {out}")
 
 
