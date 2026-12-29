@@ -17,6 +17,7 @@ ko_core_news_lg는 KLUE로도 학습됐다. KLUE 결과는 이 설정에 유리�
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -95,7 +96,7 @@ def run(config: str, docs: list[dict], out: Path) -> None:
                 {"type": TYPE_MAP.get(r.entity_type, r.entity_type), "start": r.start, "end": r.end}
                 for r in found
             ]
-            f.write(json.dumps({"id": d["id"], "preds": preds, "ms": round(ms, 3)}, ensure_ascii=False) + "\n")
+            f.write(json.dumps({"id": d["id"], "preds": preds, **({"ms": round(ms, 3)} if os.environ.get("BENCH_MS") else {})}, ensure_ascii=False) + "\n")
     print(f"presidio_{config} done → {out}")
 
 

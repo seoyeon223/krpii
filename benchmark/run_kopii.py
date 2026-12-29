@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import time
 from pathlib import Path
 
@@ -59,7 +60,7 @@ def main() -> None:
                 for r in found
                 if r.action.value == "BLOCK" and r.detection.label in TYPE_MAP
             ]
-            f.write(json.dumps({"id": d["id"], "preds": preds, "ms": round(ms, 3)}) + "\n")
+            f.write(json.dumps({"id": d["id"], "preds": preds, **({"ms": round(ms, 3)} if os.environ.get("BENCH_MS") else {})}) + "\n")
     print(f"ko-pii done → {out}")
 
 

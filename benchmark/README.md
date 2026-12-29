@@ -298,6 +298,7 @@ Cloudflare Workers 안에서는 `Date.now()`가 CPU 실행 중에 멈춰 있어�
 
 ```bash
 python benchmark/robustness/generate.py DIR && cp benchmark/data/evasion.jsonl DIR/
+export BENCH_MS=1   # 문서별 지연시간도 예측 파일에 남긴다
 for t in kpb kdpii klue names addresses homographs evasion; do
   node benchmark/run_regex.mjs DIR/$t.jsonl DIR/$t.regex.jsonl
   node benchmark/run_stage1.mjs DIR/$t.jsonl DIR/$t.stage1.jsonl
