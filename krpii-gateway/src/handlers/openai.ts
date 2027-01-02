@@ -8,7 +8,7 @@
  *   1) 요청 본문 파싱 (messages 배열)
  *   2) 본문 전체에서 PII 탐지 → 마스킹 (lib/body.ts, 요청 전체가 MaskingSession 하나를 공유)
  *      balanced 모드에서 NER을 쓸 수 없으면 503 (lib/guards.ts)
- *   3) block_on_pii=true 면 차단
+ *   3) 팀 정책이나 block_on_pii가 막는 유형이 있으면 차단
  *   4) 예산이 있는 키는 최대 비용을 예약 (한도 초과 429), 마스킹된 본문으로 업스트림 호출
  *   4) 응답:
  *      - 비스트리밍: JSON 받아서 unmask → 클라에 반환
@@ -19,7 +19,7 @@
 import { Hono } from 'hono';
 import type { Env, RequestContext, Upstream } from '../types';
 import { unmaskResponseBody } from '../lib/body';
-import { maskOrReject, reserveOrReject } from '../lib/guards';
+import { blockOrPass, maskOrReject, headersOrReject, modelOrReject, reserveOrReject } from '../lib/guards';
 import { MaskingSession } from '../lib/masking';
 import { logAuditEvent } from '../lib/audit';
 import { authMiddleware } from '../middleware/auth';
@@ -61,7 +61,11 @@ openaiRouter.post('/chat/completions', async (c) => {
   }
 
   const isStream = body.stream === true;
-  const model = typeof body.model === 'string' ? body.model : null;
+  const model = await modelOrReject(c, ctx, body, upstream);
+  if (model instanceof Response) return model;
+  // organization/project 헤더는 다른 제공자에게는 보내지 않는다
+  const passHeaders = await headersOrReject(c, ctx, model, upstream, upstream === 'openai' ? ['openai-organization', 'openai-project'] : []);
+  if (passHeaders instanceof Response) return passHeaders;
 
   // ─── 1) 요청 PII 마스킹 ───
   // 본문 전체(메시지 텍스트, role:tool 결과, 이전 턴 tool_calls 인자, 그 밖의 필드)를 검사한다.
@@ -74,29 +78,12 @@ openaiRouter.post('/chat/completions', async (c) => {
     ? { 'X-KrPII-Unscanned': unscanned.join(',') }
     : {};
 
-  if (allMatches.length > 0 && ctx.virtual_key.block_on_pii) {
-    await logAuditEvent(c.env, ctx, {
-      upstream,
-      model,
-      matches: allMatches,
-      status: 403,
-      blocked_reason: 'pii_detected_and_block_enabled',
-    });
-    return c.json(
-      {
-        error: {
-          message: 'Request blocked: PII detected',
-          type: 'krpii_blocked',
-          pii_types: [...new Set(allMatches.map((m) => m.entity_type))],
-        },
-      },
-      403,
-    );
-  }
+  const blocked = await blockOrPass(c, ctx, model, allMatches, upstream);
+  if (blocked) return blocked;
 
   // ─── 2) PII가 있고 스트리밍이면 비스트리밍으로 강등 ───
   // (스트리밍 중 토큰 경계에서 ${RRN_001} 같은 토큰이 잘리면 unmask 실패 위험)
-  const hadPii = allMatches.length > 0;
+  const hadPii = masked.masked;
   const downgradeStream = hadPii && isStream;
   if (downgradeStream) {
     body.stream = false;
@@ -114,13 +101,7 @@ openaiRouter.post('/chat/completions', async (c) => {
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${realKey}`,
-      // OpenAI organization/project 헤더 패스스루 (다른 제공자에게는 보내지 않는다)
-      ...(upstream === 'openai' && c.req.header('openai-organization')
-        ? { 'OpenAI-Organization': c.req.header('openai-organization')! }
-        : {}),
-      ...(upstream === 'openai' && c.req.header('openai-project')
-        ? { 'OpenAI-Project': c.req.header('openai-project')! }
-        : {}),
+      ...passHeaders,
     },
     body: JSON.stringify(body),
   });

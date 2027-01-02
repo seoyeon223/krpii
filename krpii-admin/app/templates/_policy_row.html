@@ -1,0 +1,15 @@
+<tr id="policy-{{ p.pii_type }}">
+  <td>{{ L.PII[p.pii_type] }}{% if p.needs_balanced %} <span class="tag" title="fast 키는 이 유형을 찾지 못해 차단이어도 그대로 나갑니다">balanced 키만</span>{% endif %}</td>
+  <td>
+  {% if can_edit %}
+    <div class="choice" role="group" aria-label="{{ L.PII[p.pii_type] }} 동작">
+    {% for v, t in L.POLICY.items() %}
+      <button class="{{ v }}" aria-pressed="{{ 'true' if p.action == v else 'false' }}"
+        hx-put="/teams/{{ team.id }}/policies/{{ p.pii_type }}" hx-vals='{"action": "{{ v }}", "version": {{ p.version }}}' hx-target="closest tr" hx-swap="outerHTML"
+        {% if p.pii_type in ("RRN", "ARN", "CREDIT_CARD") and v == "allow" %}hx-confirm="{{ L.PII[p.pii_type] }}가 그대로 외부 LLM에 전송됩니다. 허용할까요?"{% endif %}>{{ t }}</button>
+    {% endfor %}
+    </div>
+  {% else %}<span class="tag {{ p.action }}">{{ L.POLICY[p.action] }}</span>{% endif %}
+  </td>
+  <td class="dim">{{ p.updated_at | when if p.updated_at else "기본값" }}</td>
+</tr>

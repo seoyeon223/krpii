@@ -19,8 +19,9 @@
  *   같은 신뢰 경계 안의 로컬 모델이 아니라면 넣지 않는다. (SECURITY.md "Stage 3" 참고)
  */
 
-import type { Env, PiiMatch } from '../types';
+import type { Env, PiiMatch, Policy } from '../types';
 import { detectLocalNer, hasLocalNer } from './ner-local';
+import { strengthOf } from './policy';
 import { redactSpans } from './redact';
 import { detectStage1 } from './stage1';
 import { stripZeroWidth } from './zero-width';
@@ -34,6 +35,8 @@ export interface DetectOptions {
   nerFailOpen?: boolean;
   /** 내장 모델 결과를 재사용할 범위 (가상키 ID). 없으면 매번 검사한다 (lib/ner-cache.ts) */
   cacheScope?: string;
+  /** 겹치는 결과를 정리할 때 더 강한 동작의 유형을 남긴다 (lib/policy.ts) */
+  policy?: Policy;
 }
 
 /** balanced 모드에서 NER 서버를 쓸 수 없을 때. 핸들러는 503으로 응답한다. */
@@ -71,7 +74,7 @@ export async function detectPii(
     useLocalNer(env) ? detectLocalNer([red], env, opts.cacheScope).then((r) => r[0]) : detectStage2NER(red, env)
   ).catch((err) => onNerFailure(err, opts));
 
-  return mergeMatches([...stage1, ...stage2]);
+  return mergeMatches([...stage1, ...stage2], opts.policy);
 }
 
 /** NER 서버 주소가 있으면 서버가 우선 (이미 서버를 쓰는 배포의 동작을 바꾸지 않는다) */
@@ -94,7 +97,7 @@ async function detectStage2NER(original: string, env: Env): Promise<PiiMatch[]> 
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-API-Key': env.NER_API_KEY,
+        'X-API-Key': env.NER_API_KEY ?? '',
       },
       body: JSON.stringify({ text }),
       signal: controller.signal,
@@ -158,7 +161,7 @@ export async function detectMany(
       return [];
     });
     const local = new Map(deep.map((i, k) => [i, found[k] ?? []]));
-    return items.map((_, i) => mergeMatches([...stage1[i], ...(local.get(i) ?? [])]));
+    return items.map((_, i) => mergeMatches([...stage1[i], ...(local.get(i) ?? [])], opts.policy));
   }
 
   // 이어 붙일 묶음 만들기 (Stage 1이 찾은 영역은 '#'로 지운 텍스트)
@@ -189,18 +192,20 @@ export async function detectMany(
       }
     }),
   );
-  return items.map((_, i) => mergeMatches([...stage1[i], ...stage2[i]]));
+  return items.map((_, i) => mergeMatches([...stage1[i], ...stage2[i]], opts.policy));
 }
 
 /**
  * 중복 영역 해소 + 우선순위 기반 병합.
- * 겹치면 신뢰도가 높은 쪽, 같으면 regex > ner (체크섬이 있는 stage1이 더 신뢰).
+ * 겹치면 정책이 강한 쪽, 같으면 신뢰도가 높은 쪽, 같으면 regex > ner (체크섬이 있는 stage1이 더 신뢰).
  */
-export function mergeMatches(matches: PiiMatch[]): PiiMatch[] {
+export function mergeMatches(matches: PiiMatch[], policy?: Policy): PiiMatch[] {
   if (matches.length < 2) return matches;
 
   const sorted = [...matches].sort((a, b) => {
     if (a.start !== b.start) return a.start - b.start;
+    const s = strengthOf(policy, b.entity_type) - strengthOf(policy, a.entity_type);
+    if (s !== 0) return s;
     if (a.confidence !== b.confidence) return b.confidence - a.confidence;
     return sourcePriority(a.source) - sourcePriority(b.source);
   });
@@ -209,7 +214,8 @@ export function mergeMatches(matches: PiiMatch[]): PiiMatch[] {
   for (const m of sorted) {
     const last = kept[kept.length - 1];
     if (last && m.start < last.end) {
-      if (m.confidence > last.confidence) {
+      const s = strengthOf(policy, m.entity_type) - strengthOf(policy, last.entity_type);
+      if (s > 0 || (s === 0 && m.confidence > last.confidence)) {
         kept[kept.length - 1] = m;
       }
     } else {

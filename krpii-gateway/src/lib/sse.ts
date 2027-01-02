@@ -175,9 +175,9 @@ export function observeSseUsage(
     }
   };
 
-  const finish = async () => {
+  const finish = async (usage: StreamUsage) => {
     try {
-      await onDone(acc);
+      await onDone(usage);
     } catch (err) {
       console.error('stream usage accounting failed', err);
     } finally {
@@ -185,20 +185,40 @@ export function observeSseUsage(
     }
   };
 
-  const ts = new TransformStream<Uint8Array, Uint8Array>({
-    transform(chunk, controller) {
-      controller.enqueue(chunk);
-      buf += decoder.decode(chunk, { stream: true });
+  // TransformStream의 flush는 정상 종료 때만 불린다. 클라이언트가 끊거나 업스트림이 도중에 실패해도
+  // 기록이 남도록 직접 읽어서 넘긴다. 그때는 usage를 모르는 것으로 본다 (예산은 예약액 전체로 정산).
+  const reader = body.getReader();
+  let finished = false;
+  const finishOnce = async (usage: StreamUsage) => {
+    if (finished) return;
+    finished = true;
+    await finish(usage);
+  };
+  const observed = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      let chunk: { done: boolean; value?: Uint8Array };
+      try {
+        chunk = await reader.read();
+      } catch (err) {
+        await finishOnce({});
+        throw err;
+      }
+      if (chunk.done) {
+        buf += decoder.decode();
+        scanLines(true);
+        await finishOnce(acc);
+        controller.close();
+        return;
+      }
+      controller.enqueue(chunk.value!);
+      buf += decoder.decode(chunk.value, { stream: true });
       scanLines(false);
     },
-    async flush() {
-      buf += decoder.decode();
-      scanLines(true);
-      await finish();
+    async cancel(reason) {
+      await Promise.allSettled([reader.cancel(reason), finishOnce({})]);
     },
   });
-  const piped = body.pipeThrough(ts);
-  return [piped, done];
+  return [observed, done];
 }
 
 /** 응답을 보낸 뒤에도 기록이 끝나도록 Workers에 알린다 (테스트 환경엔 executionCtx가 없을 수 있음) */

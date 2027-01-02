@@ -2,6 +2,7 @@
 예측 파일들을 채점해서 마크다운 표로 출력.
 
     python benchmark/score.py > benchmark/results/tables.md
+    python benchmark/score.py <dataset.jsonl> <예측 폴더>     # 다른 데이터셋. summary.json도 그 폴더에 쓴다
 
 채점 규칙
   재현율(recall): 정답 PII 스팬의 (공백 제외) 모든 글자가 예측 스팬들로 덮이면 탐지 성공.
@@ -22,7 +23,6 @@ from collections import defaultdict
 from pathlib import Path
 
 HERE = Path(__file__).parent
-RES = HERE / "results"
 
 SYSTEMS = [
     ("stage1", "KrPII Stage 1 (Rust/WASM)"),
@@ -68,7 +68,8 @@ def pct(n: int, d: int) -> str:
 
 
 def main() -> None:
-    docs = load(HERE / "data" / "dataset.jsonl")
+    data, RES = (Path(p) for p in sys.argv[1:3]) if len(sys.argv) > 2 else (HERE / "data" / "dataset.jsonl", HERE / "results")
+    docs = load(data)
     systems = [(k, name) for k, name in SYSTEMS if (RES / f"preds_{k}.jsonl").exists()]
     preds = {}
     for k, _ in systems:

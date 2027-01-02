@@ -57,6 +57,29 @@ KrPII의 PII 탐지 정확도를 재고, 같은 문장에서 [ko-pii](https://gi
 - **인명은 NER을 붙여야 잡힌다**(Stage 1: 0% → NER 서버 69.1%, 내장 모델 92.6%). 단계를 나눈 설계의 근거다.
 - **NER 서버는 주소를 끝까지 가리지 못한다(0%).** KoELECTRA가 시·구는 잡지만 도로명·건물번호·동호수가 남는다(글자 기준 30% 마스킹). 부분 마스킹은 실패로 쳤다. 아래 "알려진 약점" 참고.
 
+### 설치형을 합친 뒤 다시 재기 (2027-01-02)
+
+설치형 코드를 합친 뒤에도 탐지 결과가 그대로인지 확인했다.
+
+- **K-PII-Bench 업무 문서 1,000건:** 내장 모델 재현율 84.6%(2543/3006), 정밀도 98.0%(2748/2804). 합치기 전 `main`의 예측과 바이트까지 같다.
+- **새 시드로 만든 자체 합성 문서 1,000건** (PII 2,236개, decoy 907개, [표 전체](./results/tables_1000.md)):
+
+| | Stage 1 | Stage 1 + 내장 모델 |
+|---|---|---|
+| 재현율 | 54.9% | 97.6% |
+| 정밀도 | 98.5% | 99.1% |
+| decoy 오탐률 | 2.1% | 2.1% |
+
+생성 템플릿은 600건과 같으므로 "처음 보는 문서"가 아니라 "처음 보는 값"에 대한 결과다. 대표 수치로 쓰지 않는다.
+
+```bash
+mkdir -p /tmp/d1000
+python benchmark/generate_dataset.py --seed 20270102 --n 1000 --out /tmp/d1000/data.jsonl
+node benchmark/run_stage1.mjs /tmp/d1000/data.jsonl /tmp/d1000/preds_stage1.jsonl
+node benchmark/run_ner_local.mjs /tmp/d1000/data.jsonl /tmp/d1000/preds_stage1_ner_local.jsonl
+python benchmark/score.py /tmp/d1000/data.jsonl /tmp/d1000
+```
+
 ## 방법
 
 ### 데이터셋 — [`generate_dataset.py`](./generate_dataset.py)

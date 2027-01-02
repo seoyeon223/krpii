@@ -1,0 +1,6 @@
+<div class="card new-key">
+  <p><b>{{ created.name }}</b> 키를 발급했습니다. <b>지금만 볼 수 있으니</b> 복사해 두세요. 30초 안에 쓸 수 있습니다.</p>
+  <div class="row"><code id="raw-key">{{ created.key }}</code><button data-copy="raw-key">복사</button></div>
+</div>
+{# 표 밖의 tbody는 브라우저가 버리므로 template으로 감싼다 (htmx가 풀어서 바꿔 넣는다) #}
+<template><tbody id="keys" hx-swap-oob="true">{% for k in keys %}{% include "_key_row.html" %}{% endfor %}</tbody></template>

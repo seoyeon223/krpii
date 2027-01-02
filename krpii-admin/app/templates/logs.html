@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}요청 기록{% endblock %}
+{% block content %}
+<h1>요청 기록</h1>
+<p class="dim">개인정보 원문과 대화 내용은 저장하지 않습니다. 유형과 건수만 남습니다.</p>
+{% if error %}<p class="notice bad" role="alert">{{ error }}</p>{% endif %}
+<form class="card row" method="get">
+  {% if team_names | length > 1 %}<label>팀 <select name="team_id"><option value="">전체</option>{% for i, n in team_names.items() %}<option value="{{ i }}"{% if raw.team_id == i %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>{% endif %}
+  <label>결과 <select name="outcome"><option value="">전체</option>{% for v, t in L.OUTCOME.items() %}<option value="{{ v }}"{% if raw.outcome == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+  <label>유형 <select name="pii_type"><option value="">전체</option>{% for t in types %}<option value="{{ t }}"{% if raw.pii_type == t %} selected{% endif %}>{{ L.PII[t] }}</option>{% endfor %}</select></label>
+  <label>모델 <input name="model" value="{{ raw.model or '' }}" placeholder="gpt"></label>
+  <label>시작일 <input type="date" name="since" value="{{ raw.since or '' }}"></label>
+  <label>종료일 <input type="date" name="until" value="{{ raw.until or '' }}"></label>
+  <button class="primary">검색</button> <a href="/logs">초기화</a>
+</form>
+<div class="card table"><table>
+  <thead><tr><th>시각</th><th>팀 / 키</th><th>모델</th><th>찾은 개인정보</th><th>결과</th><th class="n">지연</th></tr></thead>
+  <tbody>{% include "_logs_rows.html" %}{% if not items and not error %}<tr><td colspan="6" class="dim">기록이 없습니다</td></tr>{% endif %}</tbody>
+</table></div>
+{% endblock %}

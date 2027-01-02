@@ -1,0 +1,12 @@
+# 설치본 점검용. 게이트웨이가 실제 LLM 대신 가짜 LLM을 부르게 한다. 실제 설치에는 쓰지 않는다.
+#   docker compose -f compose.yaml -f docker/compose.test.yaml up -d
+services:
+  llm:
+    image: krpii-gateway
+    command: [node, -e, 'require("node:http").createServer((q, s) => q.resume().on("end", () => s.setHeader("content-type", "application/json").end(JSON.stringify({choices:[{index:0,message:{role:"assistant",content:"ok"},finish_reason:"stop"}]})))).listen(9000)']
+    networks: [internet]
+  gateway:
+    environment:
+      KRPII_RATE_LIMIT_PER_MINUTE: 100000
+      # https://로 나가는 요청만 가짜 LLM으로 돌린다
+      NODE_OPTIONS: --import data:text/javascript,const%20real%3Dfetch%3BglobalThis.fetch%3D(u%2Ci)%3D%3EString(u).startsWith(%22https%3A%2F%2F%22)%3Freal(%22http%3A%2F%2Fllm%3A9000%2F%22%2Ci)%3Areal(u%2Ci)%3B

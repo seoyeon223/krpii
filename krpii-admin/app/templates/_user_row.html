@@ -1,0 +1,24 @@
+<tr>
+  <td>{{ u.email }}{% if u.id == user.id %} <span class="tag">나</span>{% endif %}{% if done %} <span class="tag allow">저장됨</span>{% endif %}</td>
+  <td>
+  {% if user.role == "admin" %}
+    <form class="row" hx-patch="/users/{{ u.id }}" hx-target="closest tr" hx-swap="outerHTML">
+      <select name="role" aria-label="역할">{% for v, t in L.ROLE.items() %}<option value="{{ v }}"{% if v == u.role %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+      <select name="team_id" aria-label="팀"><option value="">팀 없음</option>{% for i, n in team_names.items() %}<option value="{{ i }}"{% if i == u.team_id | string %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+      <button>저장</button>
+    </form>
+  {% else %}{{ L.ROLE[u.role] }}{% if u.team_id %} · {{ team_names.get(u.team_id | string, "-") }}{% endif %}{% endif %}
+  </td>
+  <td>{% if u.disabled_at %}<span class="tag block">사용 중지</span>{% else %}사용 중{% endif %}</td>
+  <td class="n">
+  {% if user.role == "admin" and u.id != user.id %}
+    {% if u.disabled_at %}<button hx-patch="/users/{{ u.id }}" hx-vals='{"disabled": false}' hx-target="closest tr" hx-swap="outerHTML">다시 사용</button>
+    {% else %}<button class="danger" hx-patch="/users/{{ u.id }}" hx-vals='{"disabled": true}' hx-target="closest tr" hx-swap="outerHTML" hx-confirm="로그인이 바로 끝나고 다시 들어올 수 없습니다. 중지할까요?">사용 중지</button>{% endif %}
+    <details><summary>비밀번호 재설정</summary>
+      <form class="row" hx-patch="/users/{{ u.id }}" hx-target="closest tr" hx-swap="outerHTML">
+        <input name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" aria-label="새 비밀번호 (12자 이상)" placeholder="12자 이상" required><button>재설정</button>
+      </form>
+    </details>
+  {% endif %}
+  </td>
+</tr>

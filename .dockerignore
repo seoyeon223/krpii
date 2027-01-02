@@ -1,0 +1,14 @@
+# 게이트웨이 이미지(krpii-gateway/Dockerfile)용. 필요한 것만 넣는다. secrets/가 이미지에 들어갈 길이 없다
+*
+!krpii-detect/Cargo.toml
+!krpii-detect/Cargo.lock
+!krpii-detect/src
+!krpii-gateway/package.json
+!krpii-gateway/package-lock.json
+!krpii-gateway/tsconfig.json
+!krpii-gateway/vite.node.config.ts
+!krpii-gateway/scripts/build-ner.mjs
+!krpii-gateway/src
+!krpii-gateway/models
+krpii-gateway/src/wasm
+krpii-gateway/src/ner-model

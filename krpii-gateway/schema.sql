@@ -5,7 +5,7 @@
 CREATE TABLE IF NOT EXISTS audit_events (
   id              TEXT PRIMARY KEY,           -- ULID
   user_id         TEXT NOT NULL,              -- 가입자 ID
-  virtual_key_id  TEXT NOT NULL,              -- 어떤 가상 키로 요청했는지
+  virtual_key_id  TEXT NOT NULL,              -- 가상 키 ID (vk_...). 원본 키(kp_...)가 아님
   request_id      TEXT NOT NULL,              -- 클라이언트 추적용
   ts              INTEGER NOT NULL,           -- Unix epoch ms
   upstream        TEXT NOT NULL,              -- 'openai' | 'anthropic' | 'gemini'
@@ -30,7 +30,7 @@ CREATE INDEX IF NOT EXISTS idx_audit_vkey_ts ON audit_events(virtual_key_id, ts 
 
 -- 사용자 / 가상 키 테이블 (Supabase에도 있지만, Workers에서 빠른 조회용 캐시 미러)
 CREATE TABLE IF NOT EXISTS virtual_keys (
-  id              TEXT PRIMARY KEY,           -- 'kp_xxxx' 형식
+  id              TEXT PRIMARY KEY,           -- 'vk_xxxx' 형식 (원본 키 아님)
   user_id         TEXT NOT NULL,
   name            TEXT,                       -- 사용자가 설정한 라벨
   upstream        TEXT NOT NULL,              -- 'openai' | 'anthropic' | 'gemini'

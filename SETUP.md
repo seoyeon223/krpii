@@ -4,6 +4,8 @@
 |---|---|---|
 | [1. 로컬 실행](#1-로컬-실행) | WASM 빌드, 테스트, 로컬 Workers 런타임 | 15분 |
 | [2. Cloudflare 배포 + 실제 LLM 호출](#2-cloudflare-배포--실제-llm-호출) | KV/D1, 시크릿, 가상키 발급 | 30분 |
+| [Docker Compose로 설치](#docker-compose로-설치) | 관리 화면까지 한 번에. Cloudflare 불필요 | 10분 |
+| [내 서버에서 실행 (Node)](#내-서버에서-실행-node) | Cloudflare 없이 실행. 2번 대신 | 10분 |
 | [3. 이름·주소 탐지 (선택)](#3-이름주소-탐지-선택) | 인명·주소 마스킹 (`balanced` 모드) | 5분 (내장 모델) / 30분+ (NER 서버) |
 
 ---
@@ -99,15 +101,20 @@ KRPII_MASTER_KEY='<위에서 만든 값>' REAL_KEY='sk-...' \
 # 비용은 wrangler.toml의 KRPII_PRICING 가격표로 계산 (없으면 비싼 기본 단가)
 
 npx wrangler kv key put --binding=KEYS_KV --remote \
-  "vkey:$(node -p "require('./vkey.json').id")" "$(cat vkey.json)"
+  "$(node -p "require('./vkey.json').kv_name")" \
+  "$(node -p "JSON.stringify(require('./vkey.json').record)")"
 
-node -p "require('./vkey.json').id"   # kp_... ← 클라이언트에 줄 가상키
+node -p "require('./vkey.json').key"   # kp_... ← 클라이언트에 줄 가상키. 다시 볼 수 없으니 지금 보관
 rm vkey.json
 ```
 
+KV에는 가상키의 SHA-256 해시(`kv_name`)와 메타데이터(`record`)만 들어갑니다. 감사 로그에는 가상키 대신 `record.id`(`vk_...`)가 남습니다.
+
+> **이전 버전에서 발급한 키는 401이 됩니다.** 새로 발급해 클라이언트에 배포한 뒤, 원본 키가 이름에 들어 있는 예전 항목을 지우세요: `npx wrangler kv key delete --binding=KEYS_KV --remote "vkey:kp_..."`. 예전 감사 로그의 `virtual_key_id`에는 원본 키가 남아 있지만, 항목을 지우면 그 키로는 인증되지 않습니다.
+
 - `--upstream`: `openai`, `anthropic`, `gemini`. `REAL_KEY`에는 그 제공자의 키를 넣습니다
 - `--mode`: `fast`(Stage 1만) 또는 `balanced`(NER 포함, 3단계 필요)
-- 차단 모드를 쓰려면 JSON의 `block_on_pii`를 `true`로 바꾸세요
+- 차단 모드를 쓰려면 JSON의 `record.block_on_pii`를 `true`로 바꾸세요
 
 ### 호출
 
@@ -123,6 +130,85 @@ Gemini 가상키도 주소와 형식이 같고 `model`만 Gemini 모델 이름(�
 - 예산이 있는 키는 최대 출력 토큰이 없는 요청에 4096을 넣습니다. Gemini 모델은 사고(thinking)에도 이 토큰을 쓰므로 답변이 잘리면 요청의 `max_completion_tokens`나 `KRPII_DEFAULT_MAX_OUTPUT_TOKENS`를 올리세요.
 
 Anthropic 가상키는 `base_url=https://krpii-gateway.<your-subdomain>.workers.dev`, `POST /v1/messages`로 호출합니다.
+
+---
+
+## Docker Compose로 설치
+
+기본 순서는 [README.md](./README.md#내-서버에-설치-docker)에 있습니다. 여기서는 운영에 필요한 것을 다룹니다.
+
+| 서비스 | 하는 일 | 호스트 포트 |
+|---|---|---|
+| `gateway` | LLM 프록시 | 8787 |
+| `admin` | 관리 화면과 API | 8000 |
+| `internal` | 게이트웨이에 정책을 주고 기록을 받음 | 없음 |
+| `db` | PostgreSQL 18 | 없음 |
+| `migrate` | DB 계정과 테이블을 맞추고 끝남 | 없음 |
+| `retention` | 보존 기간이 지난 기록을 하루 한 번 삭제 | 없음 |
+
+설정은 저장소 루트의 `.env` 파일에 씁니다.
+
+| 변수 | 기본값 | 설명 |
+|---|---|---|
+| `KRPII_BIND` | `127.0.0.1` | 포트를 여는 주소. 기본값은 이 컴퓨터에서만 접속됩니다 |
+| `KRPII_ADMIN_PORT`, `KRPII_GATEWAY_PORT` | `8000`, `8787` | 호스트 포트 |
+| `KRPII_COOKIE_SECURE` | `false` | HTTPS로 접속하면 **반드시** `true` |
+| `KRPII_TRUSTED_PROXY` | `127.0.0.1` | 앞단 프록시의 주소. 로그인 시도 제한이 실제 IP를 보게 합니다 |
+| `KRPII_RATE_LIMIT_PER_MINUTE` | `60` | 키당 분당 요청 수 |
+
+- **다른 컴퓨터에서 접속**: 비밀번호와 가상 키가 평문으로 오가지 않도록 앞에 HTTPS 프록시(Caddy, nginx 등)를 두고 `KRPII_COOKIE_SECURE=true`로 바꾸세요. 프록시가 같은 서버에 있으면 `KRPII_BIND`는 그대로 둡니다.
+- **로그인 시도 제한**: Docker를 거치면 모든 접속이 같은 IP로 보여 여러 사람이 제한을 함께 씁니다. 프록시를 두고 `KRPII_TRUSTED_PROXY`에 컨테이너가 보는 프록시 주소를 적으면 나뉩니다.
+- **LLM 키 바꾸기**: `secrets/openai_api_key` 등을 고친 뒤 `docker compose up -d --force-recreate gateway`.
+- **업데이트**: `git pull && docker compose up -d --build --wait`. 테이블 변경은 `migrate`가 합니다.
+- **백업**: `docker compose exec -T db pg_dump -U postgres -Fc krpii > krpii.dump`. `secrets/`도 따로 보관하세요. DB 비밀번호는 처음 만들 때 정해지므로 `secrets/`를 잃으면 접속할 수 없습니다.
+- **지우기**: `docker compose down`은 데이터를 남기고, `docker compose down -v`는 **기록까지 모두** 지웁니다.
+
+---
+
+## 내 서버에서 실행 (Node)
+
+Cloudflare 계정 없이 Node 22.12 이상에서 실행합니다. 1번의 `npm ci`와 `npm run build:wasm`까지 마친 뒤:
+
+```bash
+cd krpii-gateway
+npm run build:ner      # 선택: 이름·주소 탐지(balanced). 없으면 fast만 됩니다
+npm run build:node     # → dist/server.js
+
+# 실제 LLM 키: 제공자마다 파일 하나 (openai_api_key, anthropic_api_key, gemini_api_key)
+mkdir -p secrets && chmod 700 secrets
+(umask 077; read -rs KEY; printf '%s' "$KEY" > secrets/openai_api_key)   # 키를 붙여넣고 Enter
+
+# 가상키 발급: data/keys.json에 등록하고 kp_... 를 한 번만 출력
+node scripts/create-vkey.mjs --keys-file data/keys.json --upstream openai --user me --mode fast
+
+KRPII_SECRETS_DIR=secrets npm run start:node    # http://127.0.0.1:8787
+```
+
+| 환경 변수 | 기본값 | 설명 |
+|---|---|---|
+| `HOST`, `PORT` | `127.0.0.1`, `8787` | 다른 컴퓨터에서 접속하려면 `HOST=0.0.0.0`. TLS는 앞단 프록시에서 처리하세요 |
+| `KRPII_DATA_DIR` | `data` | `keys.json`(가상키 해시), `audit.jsonl`(감사 로그). 관리자 서비스를 쓰면 `outbox/`(보내기 전 기록) |
+| `KRPII_SECRETS_DIR` | `/run/secrets` | 실제 LLM 키 파일. 바꾸면 다시 시작해야 합니다. NER 서버를 쓰면 `ner_api_key`도 여기에 |
+| `KRPII_RATE_LIMIT_PER_MINUTE` | `60` | 가상키당 분당 요청 수 (프로세스마다 따로 셈) |
+| `KRPII_NER_THREADS` | 코어 수 − 1 (최대 4) | 이름·주소 모델을 돌릴 스레드 수. 스레드마다 모델을 하나씩 올립니다 |
+
+### 관리자 서비스와 연결
+
+[krpii-admin](./krpii-admin/README.md)을 띄웠다면 가상키와 팀 정책을 파일 대신 거기서 받습니다. 시크릿 디렉터리에 `internal_service_key`(관리자 서비스와 같은 값)를 두고 `KRPII_ADMIN_URL`을 지정하세요.
+
+| 환경 변수 | 기본값 | 설명 |
+|---|---|---|
+| `KRPII_ADMIN_URL` | 없음 | 내부 API 주소 (예: `http://127.0.0.1:8001`). 있으면 `keys.json`은 쓰지 않습니다 |
+| `KRPII_POLICY_POLL_SECONDS` | `10` (최대 20) | 키와 정책을 새로 받는 주기 |
+| `KRPII_POLICY_MAX_STALE_SECONDS` | `300` (최대 300) | 관리자 서비스와 끊긴 채 저장한 정책을 쓰는 시간. 지나면 모든 요청이 503 `policy_unavailable` |
+
+`NER_SERVICE_URL`, `KRPII_NER_MAX_CHARS`, `KRPII_NER_CACHE`도 Cloudflare와 같은 뜻으로 씁니다.
+
+- **요청 기록**: 관리자 서비스를 쓰면 `data/outbox/`에 먼저 쓰고 1초마다 보냅니다. 끊긴 동안의 기록도 여기 남으므로 이 디렉터리는 재시작해도 유지되는 곳에 두고, 게이트웨이마다 따로 쓰세요. `outbox/rejected.jsonl`이 생기면 관리자 서비스가 거부한 기록이 있다는 뜻이니 확인이 필요합니다.
+- **폐기**: `data/keys.json`에서 해당 키의 `status`를 `revoked`로 바꾸면 다음 요청부터 거부됩니다.
+- **긴 글**: 이름·주소 검사는 별도 스레드에서 돌아 다른 요청을 막지 않습니다. 다만 스레드가 모두 바쁘면 `balanced` 요청은 차례를 기다리고, 100건 넘게 밀리면 503 `ner_unavailable`을 받습니다.
+- **지원하지 않는 것**: 일일 예산(예산이 있는 키는 503), 데모 경로(`/demo`는 404).
+- **점검**: `node scripts/smoke-node.mjs`는 실제 LLM 없이 마스킹부터 감사 로그까지 확인합니다.
 
 ---
 
@@ -197,6 +283,7 @@ npx wrangler deploy
 | `wasm-opt` 검증 실패 | `krpii-detect/Cargo.toml`의 `wasm-opt` 플래그 확인 (bulk-memory 활성화) |
 | KV/D1 접근 에러 | `wrangler.toml`에 placeholder ID가 남아 있음 |
 | 인증된 요청이 500 | `KRPII_MASTER_KEY`가 가상키를 만들 때와 다름 |
+| `policy_unavailable` (503) | 관리자 서비스와 5분 넘게 끊겼거나 아직 한 번도 연결되지 않음. 주소와 `internal_service_key` 확인 |
 | `ner_unavailable` (503) | `balanced` 키인데 `NER_SERVICE_URL`도 없고 `deploy:ner`로 배포하지도 않음, 또는 NER 서버 장애 |
 | `ner_input_too_long` (413) | 내장 모델의 요청당 길이 한도 초과. 대화를 줄이거나 `KRPII_NER_MAX_CHARS` 조정 |
 | NER 서버 OOM | 메모리 512MB 이상 |

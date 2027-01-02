@@ -1,0 +1,11 @@
+{% for r in items %}
+<tr>
+  <td>{{ r.recorded_at | when }}</td>
+  <td>{{ r.user_email or "시스템" }}</td>
+  <td>{{ L.ACTION.get(r.action, r.action) }}</td>
+  <td>{{ team_names.get(r.team_id | string, "-") if r.team_id else "-" }}</td>
+  <td>{% if r.target_type == "policy" %}{{ L.PII.get(r.target_id, r.target_id) }} {% endif %}
+    {% for name, before, after in L.changes(r, team_names) %}<div>{{ name }}: {% if before is not none %}{{ before }} → {% endif %}{{ after if after is not none else "없음" }}</div>{% endfor %}</td>
+</tr>
+{% endfor %}
+{% if more %}<tr><td colspan="5"><button hx-get="{{ more }}" hx-target="closest tr" hx-swap="outerHTML">더 보기</button></td></tr>{% endif %}

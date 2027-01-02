@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}로그인{% endblock %}
+{% block plain %}
+<h1 class="brand">KrPII <small>gateway</small></h1>
+<form class="card stack" method="post" action="/login">
+  {% if error %}<p class="notice bad" role="alert">{{ error }}</p>{% endif %}
+  <label>이메일 <input name="email" type="email" autocomplete="username" required autofocus></label>
+  <label>비밀번호 <input name="password" type="password" autocomplete="current-password" required></label>
+  <button class="primary">로그인</button>
+</form>
+{% endblock %}

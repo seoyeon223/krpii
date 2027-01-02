@@ -45,6 +45,9 @@ function clientIp(c: { req: { header(name: string): string | undefined } }): str
   return c.req.header('cf-connecting-ip') ?? 'unknown';
 }
 
+// rate limiter가 없는 배포(설치형)에서는 데모를 열지 않는다
+echoRouter.use('*', async (c, next) => (c.env.demoRateLimiter ? next() : c.notFound()));
+
 echoRouter.post('/detect', async (c) => {
   // 간단한 데모 인증
   const demoKey = c.req.header('x-demo-key') ?? '';
@@ -61,7 +64,7 @@ echoRouter.post('/detect', async (c) => {
   }
 
   // IP 단위 rate limit — 공개 키라서 키 단위 제한은 의미가 없다
-  const rl = await c.env.DEMO_RATE_LIMITER.limit({ key: `demo:${clientIp(c)}` });
+  const rl = await c.env.demoRateLimiter!.limit({ key: `demo:${clientIp(c)}` });
   if (!rl.success) {
     return c.json(
       { error: { type: 'rate_limit_error', message: '요청이 너무 많습니다. 잠시 후 다시 시도하세요.' } },

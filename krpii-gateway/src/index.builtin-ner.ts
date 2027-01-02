@@ -3,7 +3,7 @@
  *
  *   npm run dev:ner / npm run deploy:ner
  *
- * 기본 진입점(index.ts)과 나눈 이유: fast 모드만 쓰는 배포에 8MB짜리 모델을 넣지 않기 위해서다.
+ * 기본 진입점(index.ts)과 나눈 이유: fast 모드만 쓰는 배포에 15.5MB짜리 모델을 넣지 않기 위해서다.
  * wrangler는 .bin을 ArrayBuffer로, .wasm을 WebAssembly.Module로 묶는다.
  */
 

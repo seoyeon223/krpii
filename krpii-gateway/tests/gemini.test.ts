@@ -79,7 +79,7 @@ describe('Gemini 업스트림', () => {
     const e1 = await env(1e12);
     stubUpstream(echo);
     await app.request('/v1/chat/completions', req({ messages }), e1);
-    expect(await getBudgetState(e1, 'kp_gem')).toMatchObject({ spent: SPENT, reserved: 0 });
+    expect(await getBudgetState(e1, 'vk_gem')).toMatchObject({ spent: SPENT, reserved: 0 });
 
     const e2 = await env(1e12);
     const calls = stubUpstream(
@@ -88,7 +88,7 @@ describe('Gemini 업스트림', () => {
     const res = await app.request('/v1/chat/completions', req({ stream: true, messages }), e2);
     await res.text();
     await vi.waitFor(async () =>
-      expect(await getBudgetState(e2, 'kp_gem')).toMatchObject({ spent: SPENT, reserved: 0 }),
+      expect(await getBudgetState(e2, 'vk_gem')).toMatchObject({ spent: SPENT, reserved: 0 }),
     );
     expect(calls[0].body.stream_options).toEqual({ include_usage: true });
   });

@@ -1,6 +1,6 @@
 # krpii-gateway
 
-OpenAI/Anthropic/Gemini API 앞단에서 한국 PII를 마스킹하는 Cloudflare Workers 프록시 (Hono).
+OpenAI/Anthropic/Gemini API 앞단에서 한국 PII를 마스킹하는 프록시 (Hono). Cloudflare Workers나 [내 서버(Node)](../SETUP.md#내-서버에서-실행-node)에서 실행한다.
 탐지는 [`krpii-detect`](../krpii-detect)(Rust)를 WASM으로 빌드해서 한다.
 
 ## 사용 (클라이언트 입장)
@@ -29,7 +29,7 @@ client = Anthropic(
 
 ## 요청 처리
 
-1. 가상키 인증 → `KEYS_KV`에서 메타데이터 조회 → 실제 키 봉투 복호화 (메모리에서만)
+1. 가상키 인증 → SHA-256 해시로 `KEYS_KV`에서 메타데이터 조회 → 실제 키 봉투 복호화 (메모리에서만)
 2. 요청 ID를 **서버에서** 생성 (`x-request-id` 응답 헤더로 반환, 클라이언트 값은 무시)
 3. 요청 본문 **전체**를 순회해서(`src/lib/body.ts`) **하나의 `MaskingSession`**으로 마스킹
    - `messages`·`system` 아래(텍스트, `tool_result`, `tool_use.input`, `tool_calls` 인자 JSON, `document`) → Stage 1 + NER
@@ -70,6 +70,13 @@ node scripts/demo.mjs
 |---|---|
 | `src/index.ts` | Worker 진입점. `.wasm`을 import해서 Stage 1에 등록 |
 | `src/index.builtin-ner.ts` | 이름·주소 모델을 내장한 진입점 (`dev:ner`, `deploy:ner`) |
+| `src/index.node.ts` | Node 진입점 (`build:node`, `start:node`) |
+| `src/platform/cloudflare.ts` | 저장소 인터페이스의 Cloudflare 구현 (KV, D1, Durable Object) |
+| `src/platform/node.ts` | 저장소 인터페이스의 Node 구현 (파일, 메모리) |
+| `src/platform/node-admin-client.ts` | 관리자 서비스에서 가상키와 팀 정책을 받아 옴 (Node) |
+| `src/platform/node-audit-client.ts` | 요청 기록을 디스크에 둔 뒤 관리자 서비스로 전송 (Node) |
+| `src/platform/node-ner-pool.ts`, `src/ner-worker.node.ts` | 이름·주소 모델을 워커 스레드에서 실행 (Node) |
+| `src/types/index.ts` | `Env`: 앱이 쓰는 저장소 인터페이스 |
 | `src/app.ts` | Hono 라우팅 (테스트가 직접 import) |
 | `src/lib/stage1.ts` | WASM 호출. 미초기화 시 예외 (fail-closed) |
 | `src/lib/detection.ts` | 모드별 파이프라인, NER 호출, 병합 |
@@ -78,6 +85,7 @@ node scripts/demo.mjs
 | `src/lib/name-filter.ts` | 이름으로 잘못 찾은 일반 단어 거르기 |
 | `src/lib/domain-rules.ts` | 의료·금융 번호 규칙 (`krpii-ner/app/domain_rules.py`와 같은 규칙) |
 | `src/lib/body.ts` | 요청 본문 전체 순회 · 마스킹, 응답 복원 |
+| `src/lib/policy.ts` | 팀 정책: 유형별 허용·마스킹·차단 |
 | `src/lib/masking.ts` | `MaskingSession`, `unmask` |
 | `src/lib/crypto.ts` | 봉투 암호화 (AES-256-GCM) |
 | `src/lib/budget.ts` | 일일 예산: 비용 추정, 하루(KST) 누적, 한도 확인 |
@@ -86,6 +94,12 @@ node scripts/demo.mjs
 | `tests/tool-scan.test.ts` | 도구 호출 경로(tool_result, 도구 인자) 검사 |
 | `tests/properties.test.ts` | 속성 테스트 (fast-check) |
 | `tests/gemini.test.ts` | Gemini 업스트림 (주소·키, 마스킹, 사고 토큰 비용) |
+| `tests/policy.test.ts` | 정책: 유형 × 동작 × 요청 형식의 모든 조합 |
+| `tests/node-audit-client.test.ts` | 요청 기록 전송: 끊김, 재시작, 거부, 원문 없음 |
+| `tests/node-admin-client.test.ts` | 정책 반영, 5분 제한, 잘못된 응답 |
+| `tests/node-platform.test.ts` | Node 구현, 끊긴 스트림의 감사 기록 |
+| `tests/node-ner-pool.test.ts` | 모델 워커 풀 (분배, 스레드 종료, 대기열) |
+| `scripts/smoke-node.mjs` | 빌드한 Node 서버를 띄워 끝까지 점검 (CI) |
 | `tests/hardening.test.ts` | 데모 rate limit, Anthropic 스트림 형식, 일일 예산 |
 
 ## 라이선스

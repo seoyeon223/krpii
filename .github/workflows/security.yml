@@ -74,6 +74,12 @@ jobs:
         run: |
           grep -E '^[a-z0-9]' requirements.lock | sed 's/ .*//; s/+cpu//' > /tmp/pins.txt
           pip-audit -r /tmp/pins.txt --no-deps --disable-pip --strict
+      - name: pip-audit (krpii-admin uv.lock)
+        working-directory: krpii-admin
+        run: |
+          pip install uv==0.13.15
+          uv export --locked --format requirements-txt -o /tmp/admin.txt > /dev/null
+          pip-audit -r /tmp/admin.txt --require-hashes --disable-pip --strict
 
   # ─── 저장소에 커밋된 비밀값 (API 키, 마스터 키) ───
   gitleaks:

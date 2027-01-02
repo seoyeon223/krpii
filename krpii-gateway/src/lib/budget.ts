@@ -155,12 +155,13 @@ export class BudgetUnavailableError extends Error {
   }
 }
 
-async function callCounter(env: Env, vkeyId: string, op: BudgetOp): Promise<any> {
-  if (!env.BUDGET) throw new BudgetUnavailableError('BUDGET Durable Object binding is not configured');
-  const stub = env.BUDGET.get(env.BUDGET.idFromName(vkeyId));
-  const res = await stub.fetch('https://budget/op', { method: 'POST', body: JSON.stringify(op) });
-  if (!res.ok) throw new BudgetUnavailableError(`budget counter responded ${res.status}`);
-  return res.json();
+async function callCounter(env: Env, vkeyId: string, op: BudgetOp): Promise<unknown> {
+  if (!env.budget) throw new BudgetUnavailableError('budget store is not configured');
+  try {
+    return await env.budget.apply(vkeyId, op);
+  } catch (err) {
+    throw new BudgetUnavailableError(String(err));
+  }
 }
 
 /**

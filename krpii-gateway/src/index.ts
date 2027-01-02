@@ -9,10 +9,13 @@
 import wasmModule from './wasm/krpii_detect_bg.wasm';
 import { registerStage1Wasm } from './lib/stage1';
 import app from './app';
+import { cloudflareEnv, type CloudflareBindings } from './platform/cloudflare';
 
 registerStage1Wasm(wasmModule);
 
-export default app;
+export default {
+  fetch: (req, bindings, ctx) => app.fetch(req, cloudflareEnv(bindings), ctx),
+} satisfies ExportedHandler<CloudflareBindings>;
 
 // 가상키별 일일 예산 카운터 (wrangler.toml [[durable_objects.bindings]] BUDGET)
 export { BudgetCounter } from './lib/budget-counter';

@@ -78,6 +78,7 @@ cd krpii-gateway && npm test
 
 # NER 서버
 cd krpii-ner && pytest tests/
+cd krpii-admin && uv run pytest   # PostgreSQL 필요 (krpii-admin/README.md)
 
 # Rust 라이브러리
 cd krpii-detect && cargo test
