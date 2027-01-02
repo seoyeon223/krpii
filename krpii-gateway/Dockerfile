@@ -24,7 +24,7 @@ COPY krpii-detect/src ./src
 RUN wasm-pack build . --release --target web --out-dir /out --out-name krpii_detect --no-pack -- --features wasm --locked
 
 # ─── 서버 번들 + 이름·주소 모델 ───
-FROM node:22-slim AS build
+FROM node:26-slim AS build
 WORKDIR /src/krpii-gateway
 COPY krpii-gateway/package.json krpii-gateway/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
@@ -38,7 +38,7 @@ COPY --from=wasm /out ./src/wasm
 RUN npm run build:node
 
 # ─── 실행 이미지: 번들, WASM, 모델만. node_modules는 없다 ───
-FROM node:22-slim
+FROM node:26-slim
 WORKDIR /app
 COPY --from=build /src/krpii-gateway/package.json ./
 COPY --from=build /src/krpii-gateway/dist ./dist
