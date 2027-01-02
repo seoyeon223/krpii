@@ -1,0 +1,12 @@
+{% for r in items %}
+<tr>
+  <td title="요청 ID {{ r.request_id }}">{{ r.occurred_at | when }}</td>
+  <td>{{ r.team_name }}<div class="dim">{{ r.key_name }}</div></td>
+  <td>{{ r.model or "-" }}<div class="dim">{{ L.UPSTREAM[r.upstream] }}</div></td>
+  <td>{% for t, n in r.pii_counts.items() %}<span class="tag">{{ L.PII.get(t, t) }} {{ n }}</span> {% else %}<span class="dim">없음</span>{% endfor %}</td>
+  <td>{% if r.blocked_reason %}<span class="tag block">차단</span> <span class="dim">{{ L.REASON.get(r.blocked_reason, r.blocked_reason) }}</span>
+      {% elif r.status >= 400 %}<span class="tag error">오류 {{ r.status }}</span>{% else %}<span class="tag allow">통과</span>{% endif %}</td>
+  <td class="n">{{ "{:,}".format(r.latency_ms) }}ms</td>
+</tr>
+{% endfor %}
+{% if more %}<tr><td colspan="6"><button hx-get="{{ more }}" hx-target="closest tr" hx-swap="outerHTML">더 보기</button></td></tr>{% endif %}

@@ -151,6 +151,18 @@ jobs:
         env:
           KRPII_TEST_DATABASE_URL: postgresql://postgres:ci@localhost:5432/postgres
 
+  # ─── 설치본: docker compose로 처음부터 띄워 Chrome으로 핵심 작업을 끝낸다 ───
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: pipx install uv==0.13.15
+      - run: uv sync --locked --group e2e
+        working-directory: krpii-admin
+      - run: docker/check-install.sh
+
   # ─── NER 서버 (모델 없이 도는 순수 로직 테스트) ───
   ner:
     runs-on: ubuntu-latest

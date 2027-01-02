@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}팀과 정책{% endblock %}
+{% block content %}
+<h1>팀과 정책</h1>
+{% if user.role == "admin" %}
+<form class="card row" hx-post="/teams">
+  <label>새 팀 이름 <input name="name" maxlength="100" required></label>
+  <button class="primary">팀 추가</button>
+  <span class="dim">주민등록번호, 외국인등록번호, 카드번호는 차단으로 시작합니다.</span>
+</form>
+{% endif %}
+<div class="card table"><table>
+  <thead><tr><th>팀</th><th>상태</th><th>만든 날</th></tr></thead>
+  <tbody>
+  {% for t in teams %}
+  <tr><td><a href="/teams/{{ t.id }}">{{ t.name }}</a></td><td>{{ L.VALUE.status[t.status] }}</td><td>{{ (t.created_at | when)[:10] }}</td></tr>
+  {% else %}<tr><td colspan="3" class="dim">팀이 없습니다</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

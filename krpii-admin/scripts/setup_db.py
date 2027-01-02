@@ -1,9 +1,9 @@
 """DB 계정 세 개와 데이터베이스를 만든다. 여러 번 실행해도 된다 (비밀번호는 매번 파일 값으로 맞춘다).
 
   KRPII_SUPERUSER_DATABASE_URL=postgresql://postgres:...@localhost/postgres \
-  KRPII_SECRETS_DIR=secrets uv run python scripts/setup_db.py
+  KRPII_SECRETS_DIR=secrets uv run python -m scripts.setup_db
 
-비밀번호 파일: db_owner_password, db_app_password, db_retention_password
+비밀번호 파일: db_superuser_password (주소에 비밀번호가 없을 때), db_owner_password, db_app_password, db_retention_password
 """
 
 import os
@@ -16,8 +16,9 @@ from psycopg import sql
 ROLES = ("owner", "app", "retention")
 
 
-def setup(superuser_url: str, passwords: dict[str, str], database: str = "krpii") -> None:
-    with psycopg.connect(superuser_url, autocommit=True) as conn:
+def setup(superuser_url: str, passwords: dict[str, str], database: str = "krpii", superuser_password: str | None = None) -> None:
+    extra = {"password": superuser_password} if superuser_password else {}
+    with psycopg.connect(superuser_url, autocommit=True, **extra) as conn:
         for role in ROLES:
             name = f"krpii_{role}"
             if not conn.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (name,)).fetchone():
@@ -47,7 +48,8 @@ def main() -> None:
         passwords[role] = path.read_text().strip() if path.is_file() else ""
         if not passwords[role]:
             sys.exit(f"{path}가 없거나 비어 있습니다")
-    setup(url, passwords)
+    superuser = secrets / "db_superuser_password"
+    setup(url, passwords, superuser_password=superuser.read_text().strip() if superuser.is_file() else None)
     print("krpii 데이터베이스와 계정 준비 완료")
 
 

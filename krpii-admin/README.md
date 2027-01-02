@@ -1,6 +1,6 @@
 # krpii-admin
 
-설치형 KrPII Gateway의 관리자 서비스. 로그인, 역할, 팀·사용자·정책·가상키·기록 API가 있다. 게이트웨이는 정책을 받아 가고 요청 기록을 보낸다. 화면은 아직 없다.
+설치형 KrPII Gateway의 관리자 서비스. 로그인, 역할, 팀·사용자·정책·가상키·기록 API가 있다. 게이트웨이는 정책을 받아 가고 요청 기록을 보낸다. 관리 화면도 이 서비스가 그린다(Jinja, HTMX). 한 번에 띄우려면 [Docker Compose](../README.md#내-서버에-설치-docker)를 쓴다. 아래는 직접 띄우는 방법이다.
 
 ## 준비
 
@@ -17,7 +17,7 @@ for r in owner app retention; do (umask 077; openssl rand -hex 24 > secrets/db_$
 
 # 1) 계정과 데이터베이스 (슈퍼유저)   2) 테이블 (krpii_owner)
 KRPII_SUPERUSER_DATABASE_URL=postgresql://postgres:dev@127.0.0.1/postgres KRPII_SECRETS_DIR=secrets \
-  uv run python scripts/setup_db.py
+  uv run python -m scripts.setup_db
 KRPII_MIGRATION_DATABASE_URL="postgresql://krpii_owner:$(cat secrets/db_owner_password)@127.0.0.1/krpii" \
   uv run alembic upgrade head
 ```
@@ -69,6 +69,7 @@ uv run python -m app.retention --every 24    # 24시간마다. --every를 빼면
 | `PUT /api/teams/{id}/policies/{유형}` | O | 자기 팀 | 403 |
 | `POST /api/teams/{id}/keys`, `/keys/{키}/revoke` | O | 자기 팀 | 403 |
 | `GET /api/logs/requests`, `/api/logs/changes` | 전체 | 자기 팀 | 전체 |
+| `GET /api/summary` | 전체 | 자기 팀 | 전체 |
 | `GET /api/settings` | O | O | O |
 | `PATCH /api/settings` | O | 403 | 403 |
 | `POST /api/users`, `PATCH /api/users/{id}` | O | 403 | 403 |
@@ -97,7 +98,13 @@ uv run python -m app.retention --every 24    # 24시간마다. --every를 빼면
 - 요청 기록은 보통 1초 안에 보인다. 기록하지 않는 요청은 [SECURITY.md](../SECURITY.md#무엇이-어디에-얼마나-남는가) 참고.
 - `PATCH /api/settings`의 `retention_days`(30~3650)로 보존 기간을 바꾼다. 줄이면 다음 삭제 작업 때 그만큼 지워진다.
 
-API를 추가하면 `tests/test_api.py`의 역할 표에도 넣어야 한다. 빠뜨리면 테스트가 실패한다.
+## 화면
+
+- `app/pages.py`는 `app/routes/`의 API 함수를 그대로 부른다. 권한과 규칙은 API에만 있다.
+- 외부 파일을 받지 않는다. 글꼴은 시스템 글꼴, htmx는 `app/static/`에 둔 사본이다. CSP가 인라인 스크립트와 스타일을 막으므로 템플릿에 `onclick`이나 `style=`을 쓰면 동작하지 않는다.
+- 시각은 한국 시간으로 보여준다.
+
+API나 화면을 추가하면 `tests/test_api.py`의 역할 표에도 넣어야 한다. 빠뜨리면 테스트가 실패한다.
 
 ## 계정
 
@@ -131,6 +138,6 @@ API를 추가하면 `tests/test_api.py`의 역할 표에도 넣어야 한다. �
 KRPII_TEST_DATABASE_URL=postgresql://postgres:dev@127.0.0.1/postgres uv run pytest
 ```
 
-게이트웨이와 함께 띄우는 연동 테스트는 `krpii-gateway`에서 `npm run build:wasm && npm run build:node`를 한 뒤 `uv run pytest integration`.
+게이트웨이와 함께 띄우는 연동 테스트는 `krpii-gateway`에서 `npm run build:wasm && npm run build:node`를 한 뒤 `uv run pytest integration`. `uv sync --group e2e`를 하면 Chrome으로 화면을 조작하는 테스트도 함께 돈다.
 
 테스트 뒤에 로컬 DB를 계속 쓰려면 `setup_db.py`를 다시 실행해 비밀번호를 맞춘다.

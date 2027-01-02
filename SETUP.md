@@ -4,6 +4,7 @@
 |---|---|---|
 | [1. 로컬 실행](#1-로컬-실행) | WASM 빌드, 테스트, 로컬 Workers 런타임 | 15분 |
 | [2. Cloudflare 배포 + 실제 LLM 호출](#2-cloudflare-배포--실제-llm-호출) | KV/D1, 시크릿, 가상키 발급 | 30분 |
+| [Docker Compose로 설치](#docker-compose로-설치) | 관리 화면까지 한 번에. Cloudflare 불필요 | 10분 |
 | [내 서버에서 실행 (Node)](#내-서버에서-실행-node) | Cloudflare 없이 실행. 2번 대신 | 10분 |
 | [3. 이름·주소 탐지 (선택)](#3-이름주소-탐지-선택) | 인명·주소 마스킹 (`balanced` 모드) | 5분 (내장 모델) / 30분+ (NER 서버) |
 
@@ -129,6 +130,38 @@ Gemini 가상키도 주소와 형식이 같고 `model`만 Gemini 모델 이름(�
 - 예산이 있는 키는 최대 출력 토큰이 없는 요청에 4096을 넣습니다. Gemini 모델은 사고(thinking)에도 이 토큰을 쓰므로 답변이 잘리면 요청의 `max_completion_tokens`나 `KRPII_DEFAULT_MAX_OUTPUT_TOKENS`를 올리세요.
 
 Anthropic 가상키는 `base_url=https://krpii-gateway.<your-subdomain>.workers.dev`, `POST /v1/messages`로 호출합니다.
+
+---
+
+## Docker Compose로 설치
+
+기본 순서는 [README.md](./README.md#내-서버에-설치-docker)에 있습니다. 여기서는 운영에 필요한 것을 다룹니다.
+
+| 서비스 | 하는 일 | 호스트 포트 |
+|---|---|---|
+| `gateway` | LLM 프록시 | 8787 |
+| `admin` | 관리 화면과 API | 8000 |
+| `internal` | 게이트웨이에 정책을 주고 기록을 받음 | 없음 |
+| `db` | PostgreSQL 18 | 없음 |
+| `migrate` | DB 계정과 테이블을 맞추고 끝남 | 없음 |
+| `retention` | 보존 기간이 지난 기록을 하루 한 번 삭제 | 없음 |
+
+설정은 저장소 루트의 `.env` 파일에 씁니다.
+
+| 변수 | 기본값 | 설명 |
+|---|---|---|
+| `KRPII_BIND` | `127.0.0.1` | 포트를 여는 주소. 기본값은 이 컴퓨터에서만 접속됩니다 |
+| `KRPII_ADMIN_PORT`, `KRPII_GATEWAY_PORT` | `8000`, `8787` | 호스트 포트 |
+| `KRPII_COOKIE_SECURE` | `false` | HTTPS로 접속하면 **반드시** `true` |
+| `KRPII_TRUSTED_PROXY` | `127.0.0.1` | 앞단 프록시의 주소. 로그인 시도 제한이 실제 IP를 보게 합니다 |
+| `KRPII_RATE_LIMIT_PER_MINUTE` | `60` | 키당 분당 요청 수 |
+
+- **다른 컴퓨터에서 접속**: 비밀번호와 가상 키가 평문으로 오가지 않도록 앞에 HTTPS 프록시(Caddy, nginx 등)를 두고 `KRPII_COOKIE_SECURE=true`로 바꾸세요. 프록시가 같은 서버에 있으면 `KRPII_BIND`는 그대로 둡니다.
+- **로그인 시도 제한**: Docker를 거치면 모든 접속이 같은 IP로 보여 여러 사람이 제한을 함께 씁니다. 프록시를 두고 `KRPII_TRUSTED_PROXY`에 컨테이너가 보는 프록시 주소를 적으면 나뉩니다.
+- **LLM 키 바꾸기**: `secrets/openai_api_key` 등을 고친 뒤 `docker compose up -d --force-recreate gateway`.
+- **업데이트**: `git pull && docker compose up -d --build --wait`. 테이블 변경은 `migrate`가 합니다.
+- **백업**: `docker compose exec -T db pg_dump -U postgres -Fc krpii > krpii.dump`. `secrets/`도 따로 보관하세요. DB 비밀번호는 처음 만들 때 정해지므로 `secrets/`를 잃으면 접속할 수 없습니다.
+- **지우기**: `docker compose down`은 데이터를 남기고, `docker compose down -v`는 **기록까지 모두** 지웁니다.
 
 ---
 

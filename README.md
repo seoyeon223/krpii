@@ -115,7 +115,8 @@ client.chat.completions.create(
 krpii/
 ├── krpii-detect/    Rust 탐지 라이브러리 → WASM (게이트웨이 Stage 1)
 ├── krpii-gateway/   Cloudflare Workers 프록시 (Hono)            ★ 필수
-├── krpii-admin/     설치형 관리자 서비스 (로그인·정책·키·기록, 개발 중)  선택
+├── krpii-admin/     설치형 관리 화면과 API (FastAPI)            설치형
+├── compose.yaml     설치형 전체 실행 (docker/는 점검용)
 ├── krpii-ner/       한국어 NER 서버 (FastAPI, Stage 2)          선택
 ├── benchmark/       합성 데이터셋 · Presidio 비교 · 우회 테스트셋
 ├── docs/demo/       README 데모 SVG 생성 스크립트
@@ -123,7 +124,31 @@ krpii/
 └── krpii-landing/   랜딩 페이지 시안 (상업화 시도 당시, 정적 HTML)
 ```
 
-## 빠른 시작
+## 내 서버에 설치 (Docker)
+
+팀별 정책, 가상 키, 요청 기록을 화면에서 관리하는 설치형입니다. 필요한 것은 Docker(Compose 포함)뿐입니다.
+
+```bash
+git clone https://github.com/seoyeon223/krpii.git && cd krpii
+./init-secrets.sh                 # 내부 비밀번호를 만들고 LLM API 키를 물어봅니다
+docker compose up -d --wait       # 처음에는 이미지를 빌드합니다 (몇 분)
+docker compose exec admin python -m app.create_admin admin@example.com   # 첫 관리자. 비밀번호를 물어봅니다
+```
+
+1. http://localhost:8000 에 로그인해 **팀과 정책**에서 팀을 만들고 키를 발급합니다.
+2. 30초 안에 그 키로 게이트웨이를 부를 수 있습니다.
+
+   ```bash
+   curl http://localhost:8787/v1/chat/completions \
+     -H "Authorization: Bearer kp_..." -H "Content-Type: application/json" \
+     -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"010-1234-5678로 보낼 안내 문자를 써줘"}]}'
+   ```
+
+3. 본문의 전화번호를 `주민번호 800101-1000008`로 바꾸면 403으로 막힙니다. 정책을 **마스킹**으로 바꾸고 30초 뒤 다시 보내면 통과합니다. **요청 기록**에서 둘 다 확인할 수 있습니다.
+
+다른 컴퓨터에서 접속하기, HTTPS, 백업과 업데이트는 [SETUP.md](./SETUP.md#docker-compose로-설치)를 보세요.
+
+## 개발 환경에서 실행
 
 필요한 것: Node.js 20+, [Rust](https://rustup.rs) + `wasm32-unknown-unknown` 타깃, [wasm-pack](https://rustwasm.github.io/wasm-pack/installer/), Cloudflare 계정(배포 시)
 
@@ -158,7 +183,8 @@ Cloudflare 배포, 가상키 발급, 이름·주소 탐지(내장 모델 또는 
 cd krpii-detect  && cargo test           # 39 unit + 10 속성(proptest) + 2 doctest
 cd krpii-gateway && npm test             # 250 + 6 속성(fast-check)
 cd krpii-ner     && pytest tests/        # 13
-cd krpii-admin   && uv run pytest        # 305 (PostgreSQL 필요, krpii-admin/README.md)
+cd krpii-admin   && uv run pytest        # 431 (PostgreSQL 필요, krpii-admin/README.md)
+docker/check-install.sh                  # 설치본을 새로 띄워 Chrome으로 점검하고 지움
 cd krpii-detect/fuzz && cargo +nightly fuzz run mask_roundtrip seeds   # 퍼징 (nightly)
 ```
 

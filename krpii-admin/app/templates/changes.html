@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}변경 기록{% endblock %}
+{% block content %}
+<h1>변경 기록</h1>
+<p class="dim">누가 무엇을 바꿨는지 남습니다. 이 화면과 서비스 계정으로는 고치거나 지울 수 없습니다.</p>
+{% if error %}<p class="notice bad" role="alert">{{ error }}</p>{% endif %}
+<form class="card row" method="get">
+  {% if team_names | length > 1 %}<label>팀 <select name="team_id"><option value="">전체</option>{% for i, n in team_names.items() %}<option value="{{ i }}"{% if raw.team_id == i %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>{% endif %}
+  <label>작업 <select name="action"><option value="">전체</option>{% for v, t in L.ACTION.items() %}<option value="{{ v }}"{% if raw.action == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+  <label>시작일 <input type="date" name="since" value="{{ raw.since or '' }}"></label>
+  <label>종료일 <input type="date" name="until" value="{{ raw.until or '' }}"></label>
+  <button class="primary">검색</button> <a href="/changes">초기화</a>
+</form>
+<div class="card table"><table>
+  <thead><tr><th>시각</th><th>누가</th><th>작업</th><th>팀</th><th>바뀐 내용</th></tr></thead>
+  <tbody>{% include "_changes_rows.html" %}{% if not items and not error %}<tr><td colspan="5" class="dim">기록이 없습니다</td></tr>{% endif %}</tbody>
+</table></div>
+{% endblock %}

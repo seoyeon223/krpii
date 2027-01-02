@@ -28,9 +28,17 @@ updates:
     groups:
       actions: { patterns: ['*'] }
 
-  # NER 서버 베이스 이미지 (python:3.11-slim)
+  # 베이스 이미지
   - package-ecosystem: docker
-    directory: /krpii-ner
+    directories: ['/krpii-ner', '/krpii-gateway', '/krpii-admin']
+    schedule: { interval: weekly }
+
+  # compose.yaml의 postgres. 메이저 버전은 데이터를 옮겨야 하므로 직접 올린다
+  - package-ecosystem: docker-compose
+    directory: /
+    ignore:
+      - dependency-name: postgres
+        update-types: ['version-update:semver-major']
     schedule: { interval: weekly }
 
   # NER 서버 Python 의존성은 requirements.lock(uv pip compile, 해시 고정)으로 관리한다.

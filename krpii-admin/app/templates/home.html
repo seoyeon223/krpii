@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}요약{% endblock %}
+{% block content %}
+<h1>요약 <small>최근 7일</small></h1>
+<div class="stats">
+  <div class="card"><div class="dim">요청</div><b>{{ "{:,}".format(totals.requests) }}</b></div>
+  <div class="card"><div class="dim">개인정보가 든 요청</div><b>{{ "{:,}".format(totals.with_pii) }}</b></div>
+  <div class="card"><div class="dim">차단</div><b>{{ "{:,}".format(totals.blocked) }}</b></div>
+  <div class="card"><div class="dim">오류</div><b>{{ "{:,}".format(totals.errors) }}</b></div>
+</div>
+<h2>팀별</h2>
+<div class="card table"><table>
+  <thead><tr><th>팀</th><th class="n">요청</th><th class="n">개인정보 포함</th><th class="n">차단</th><th class="n">오류</th><th class="n">사용 중인 키</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr>
+    <td><a href="/teams/{{ r.id }}">{{ r.name }}</a>{% if r.status == "archived" %} <span class="tag">보관</span>{% endif %}</td>
+    <td class="n"><a href="/logs?team_id={{ r.id }}">{{ "{:,}".format(r.requests) }}</a></td>
+    <td class="n">{{ "{:,}".format(r.with_pii) }}</td>
+    <td class="n"><a href="/logs?team_id={{ r.id }}&amp;outcome=blocked">{{ "{:,}".format(r.blocked) }}</a></td>
+    <td class="n">{{ "{:,}".format(r.errors) }}</td>
+    <td class="n">{{ r.active_keys }}</td>
+  </tr>
+  {% else %}<tr><td colspan="6" class="dim">팀이 없습니다. <a href="/teams">팀을 추가하세요</a></td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% if pii %}
+<h2>찾은 개인정보</h2>
+<div class="card table"><table>
+  <thead><tr><th>유형</th><th class="n">건수</th></tr></thead>
+  <tbody>{% for t, n in pii %}<tr><td><a href="/logs?pii_type={{ t }}">{{ L.PII.get(t, t) }}</a></td><td class="n">{{ "{:,}".format(n) }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% endblock %}

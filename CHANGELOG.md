@@ -10,6 +10,7 @@
 ### Added
 - **Node에서 실행 (설치형).** `npm run build:node`, `npm run start:node`. 저장소 접근을 인터페이스(`KeyStore`, `UpstreamKeys`, `AuditSink`, `BudgetStore`, `RateLimiter`)로 분리하고 Cloudflare와 Node 구현을 `src/platform/`에 둔다. 실제 LLM 키는 시크릿 파일로 받는다. 이름·주소 모델은 워커 스레드에서 돌아 긴 글을 검사하는 동안 다른 요청이 멈추지 않는다 (`KRPII_NER_THREADS`). 일일 예산과 데모 경로는 지원하지 않는다 ([SETUP.md](./SETUP.md#내-서버에서-실행-node))
 - **팀 정책과 가상키 관리 (설치형).** 팀과 개인정보 유형별로 허용·마스킹·차단을 정하고 가상키를 발급·폐기한다. 게이트웨이는 10초마다 내부 API에서 받아 적용하고, 5분 넘게 끊기면 모든 요청을 막는다 (`lib/policy.ts`, `platform/node-admin-client.ts`, `krpii-admin/app/internal.py`)
+- **관리 화면과 Docker Compose 설치.** 정책, 키, 사용자, 기록 검색, 팀별 요약을 화면에서 다룬다 (`krpii-admin/app/pages.py`). `./init-secrets.sh && docker compose up -d`로 전체를 띄운다. CI가 설치본을 새로 띄워 Chrome으로 핵심 작업을 끝낸다 (`docker/check-install.sh`)
 - **요청 기록, 변경 기록, 보존 기간 (설치형).** 게이트웨이가 요청 기록을 디스크에 먼저 쓴 뒤 관리자 서비스로 보낸다. 끊기거나 강제 종료돼도 남고 한 번만 저장된다 (`platform/node-audit-client.ts`, `krpii-admin/app/ingest.py`). 기록 조회 API(`app/routes/logs.py`), 보존 기간 설정, 별도 DB 계정으로 도는 삭제 작업(`app/retention.py`)
 - **관리자 서비스 로그인과 역할.** FastAPI로 로그인, 팀·사용자 API와 관리자·팀 관리자·감사자 역할 (`krpii-admin/app/`). 역할과 API의 모든 조합을 테스트하고, 표에 없는 API가 생기면 CI가 실패한다
 - **관리자 서비스 DB 스키마.** PostgreSQL 마이그레이션(`krpii-admin/`). 계정을 셋으로 나눠 앱은 기록을 추가·조회만 할 수 있고, 지우는 일은 보존 기간이 지난 기록만 별도 계정이 한다.

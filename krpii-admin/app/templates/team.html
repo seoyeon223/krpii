@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}{{ team.name }}{% endblock %}
+{% block content %}
+<h1>{{ team.name }}{% if team.status == "archived" %} <span class="tag">보관</span>{% endif %}</h1>
+{% if user.role == "admin" %}
+<details class="card"><summary>팀 이름, 보관</summary>
+  <form class="row" hx-patch="/teams/{{ team.id }}">
+    <label>이름 <input name="name" value="{{ team.name }}" maxlength="100" required></label><button>이름 바꾸기</button>
+  </form>
+  {% if team.status == "active" %}
+  <button class="danger" hx-patch="/teams/{{ team.id }}" hx-vals='{"status": "archived"}' hx-confirm="이 팀의 모든 키가 막힙니다. 보관할까요?">팀 보관</button>
+  {% else %}
+  <button hx-patch="/teams/{{ team.id }}" hx-vals='{"status": "active"}' hx-confirm="폐기하지 않은 키가 다시 동작합니다. 사용 중으로 바꿀까요?">다시 사용</button>
+  {% endif %}
+</details>
+{% endif %}
+
+<h2>가상 키</h2>
+{% if can_edit and team.status == "active" %}
+<form class="card row" hx-post="/teams/{{ team.id }}/keys" hx-target="#new-key">
+  <label>이름 <input name="name" maxlength="100" required></label>
+  <label>제공자 <select name="upstream">{% for v, t in L.UPSTREAM.items() %}<option value="{{ v }}">{{ t }}</option>{% endfor %}</select></label>
+  <label>탐지 <select name="detection_mode">{% for v, t in L.MODE.items() %}<option value="{{ v }}">{{ t }}</option>{% endfor %}</select></label>
+  <button class="primary">키 발급</button>
+</form>
+{% endif %}
+<div id="new-key"></div>
+<div class="card table"><table>
+  <thead><tr><th>이름</th><th>제공자</th><th>탐지</th><th>만든 시각</th><th>마지막 사용</th><th></th></tr></thead>
+  <tbody id="keys">{% for k in keys %}{% include "_key_row.html" %}{% else %}<tr><td colspan="6" class="dim">키가 없습니다</td></tr>{% endfor %}</tbody>
+</table></div>
+
+<h2>개인정보 정책</h2>
+<p class="dim">차단은 그 유형이 하나라도 있으면 요청 전체를 막습니다. 마스킹은 그 값만 가리고, 허용은 그대로 보냅니다. 바꾸면 게이트웨이에 30초 안에 반영됩니다.</p>
+<div class="card table"><table>
+  <thead><tr><th>유형</th><th>동작</th><th>바꾼 시각</th></tr></thead>
+  <tbody>{% for p in policies %}{% include "_policy_row.html" %}{% endfor %}</tbody>
+</table></div>
+{% endblock %}

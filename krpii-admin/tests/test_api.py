@@ -108,20 +108,49 @@ MATRIX = [
     ("GET", "/api/logs/changes", None, (200, 200, 200)),
     ("GET", "/api/logs/changes?team_id={mine}", None, (200, 200, 200)),
     ("GET", "/api/logs/changes?team_id={other}", None, (200, 404, 200)),
+    ("GET", "/api/summary", None, (200, 200, 200)),
     ("GET", "/api/settings", None, (200, 200, 200)),
     ("PATCH", "/api/settings", {"retention_days": "$days"}, (200, 403, 403)),
     ("POST", "/api/auth/logout", None, (204, 204, 204)),
 ]
-PUBLIC = {("POST", "/api/auth/login"), ("GET", "/health")}
+# 화면. 본문은 폼으로 보낸다
+PAGES = [
+    ("GET", "/", None, (200, 200, 200)),
+    ("GET", "/teams", None, (200, 200, 200)),
+    ("POST", "/teams", {"name": "$random"}, (200, 403, 403)),
+    ("GET", "/teams/{mine}", None, (200, 200, 200)),
+    ("GET", "/teams/{other}", None, (200, 404, 200)),
+    ("PATCH", "/teams/{mine}", {"name": "$random"}, (200, 403, 403)),
+    ("PATCH", "/teams/{other}", {"name": "$random"}, (200, 403, 403)),
+    ("PUT", "/teams/{mine}/policies/EMAIL", {"action": "allow"}, (200, 200, 403)),
+    ("PUT", "/teams/{other}/policies/EMAIL", {"action": "allow"}, (200, 404, 403)),
+    ("POST", "/teams/{mine}/keys", {"name": "k", "upstream": "gemini"}, (200, 200, 403)),
+    ("POST", "/teams/{other}/keys", {"name": "k", "upstream": "gemini"}, (200, 404, 403)),
+    ("POST", "/teams/{mine}/keys/{my_key}/revoke", None, (200, 200, 403)),
+    ("POST", "/teams/{other}/keys/{other_key}/revoke", None, (200, 404, 403)),
+    ("GET", "/logs", None, (200, 200, 200)),
+    ("GET", "/logs?team_id={other}", None, (200, 404, 200)),
+    ("GET", "/changes", None, (200, 200, 200)),
+    ("GET", "/changes?team_id={other}", None, (200, 404, 200)),
+    ("GET", "/users", None, (200, 200, 200)),
+    ("POST", "/users", {"email": "$random@example.com", "password": PASSWORD, "role": "admin", "team_id": ""}, (200, 403, 403)),
+    ("PATCH", "/users/{victim}", {"disabled": "true"}, (200, 403, 403)),
+    ("GET", "/settings", None, (200, 200, 200)),
+    ("PATCH", "/settings", {"retention_days": "90"}, (200, 403, 403)),
+    ("POST", "/password", {"current_password": PASSWORD, "new_password": "another long password"}, (200, 200, 200)),
+    ("POST", "/logout", None, (200, 200, 200)),
+]
+PUBLIC = {("POST", "/api/auth/login"), ("GET", "/health"), ("GET", "/login"), ("POST", "/login")}
 
 
 def send(c, w, method, path, body):
+    page = not path.startswith("/api/")
     path = path.format(mine=w["mine"], other=w["other"], victim=w["victim"].me["id"], my_key=w["my_key"], other_key=w["other_key"])
     body = json.loads(json.dumps(body).replace("$random", uuid.uuid4().hex).replace('"$days"', str(random.randint(90, 3650)))) if body else None
-    return c.request(method, path, json=body)
+    return c.request(method, path, data=body, headers={"HX-Request": "true"}) if page else c.request(method, path, json=body)
 
 
-@pytest.mark.parametrize("call", MATRIX, ids=lambda c: f"{c[0]} {c[1]}")
+@pytest.mark.parametrize("call", MATRIX + PAGES, ids=lambda c: f"{c[0]} {c[1]}")
 @pytest.mark.parametrize("role", ["admin", "team_manager", "auditor", "anonymous"])
 def test_role_matrix(world, role, call):
     expected = 401 if role == "anonymous" else call[3][("admin", "team_manager", "auditor").index(role)]
@@ -131,12 +160,12 @@ def test_role_matrix(world, role, call):
 
 def test_every_route_is_in_the_matrix(api):
     """API를 추가하고 표에 넣지 않으면 실패한다."""
-    routes = {(m, r.path) for r in iter_route_contexts(api.routes) for m in r.methods}
+    routes = {(m, r.path) for r in iter_route_contexts(api.routes) if r.path != "/static" for m in r.methods}
 
     def shape(path):
         return re.sub(r"{\w+}", "{}", path.split("?")[0]).replace("/EMAIL", "/{}")
 
-    covered = {(m, shape(p)) for m, p, *_ in MATRIX} | PUBLIC
+    covered = {(m, shape(p)) for m, p, *_ in MATRIX + PAGES} | PUBLIC
     assert {(m, shape(p)) for m, p in routes} == covered
 
 

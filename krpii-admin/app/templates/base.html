@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %} · KrPII</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/app.css">
+<meta name="htmx-config" content='{"allowEval":false,"includeIndicatorStyles":false,"historyCacheSize":0,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":true,"error":true,"target":"#message","swapOverride":"innerHTML"}]}'>
+<script src="/static/htmx.min.js" defer></script>
+<script src="/static/app.js" defer></script>
+</head>
+{% if user %}
+<body hx-headers='{"X-CSRF-Token": "{{ csrf }}"}'>
+<aside>
+  <a class="brand" href="/">KrPII <small>gateway</small></a>
+  <nav>
+    {% for href, label in [("/", "요약"), ("/teams", "팀과 정책"), ("/logs", "요청 기록"), ("/changes", "변경 기록"), ("/users", "사용자"), ("/settings", "설정")] %}
+    <a href="{{ href }}"{% if request.url.path == href or (href != "/" and request.url.path.startswith(href + "/")) %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <div class="me">
+    <div>{{ user.email }}</div>
+    <div class="dim">{{ L.ROLE[user.role] }}</div>
+    <button class="link" hx-post="/logout">로그아웃</button>
+  </div>
+</aside>
+<main>
+  <div id="message" role="status" aria-live="polite"></div>
+  {% block content %}{% endblock %}
+</main>
+</body>
+{% else %}
+<body class="plain"><main>{% block plain %}{% endblock %}</main></body>
+{% endif %}
+</html>

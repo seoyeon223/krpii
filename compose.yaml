@@ -1,0 +1,131 @@
+# KrPII Gateway 설치형.  ./init-secrets.sh && docker compose up -d   (README.md "설치")
+#
+#   사용자 앱 ──▶ gateway :8787 ──▶ OpenAI / Anthropic / Gemini
+#                    │ 정책·키 받기, 요청 기록 보내기
+#                    ▼
+#                 internal :8001 (외부에 열지 않음) ──▶ db
+#   브라우저 ──▶ admin :8000 ────────────────────────▶ db ◀── retention (오래된 기록 삭제)
+name: krpii
+
+x-hardened: &hardened
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+
+x-admin: &admin
+  <<: *hardened
+  image: krpii-admin
+  build: ./krpii-admin
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    # 오류 로그에 행의 값(DETAIL)과 SQL 문을 쓰지 않는다
+    command: [postgres, -c, log_error_verbosity=terse, -c, log_min_error_statement=panic]
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_superuser_password
+    secrets: [db_superuser_password]
+    volumes: ['db:/var/lib/postgresql']
+    networks: [db]
+    healthcheck:
+      # 초기화 중에 잠깐 뜨는 서버는 TCP를 받지 않으므로 주소를 지정해 구분한다
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  # DB 계정과 테이블을 맞추고 끝난다. 업데이트할 때마다 다시 돈다
+  migrate:
+    <<: *admin
+    restart: 'no'
+    command: [sh, -c, 'python -m scripts.setup_db && alembic upgrade head']
+    environment:
+      KRPII_SUPERUSER_DATABASE_URL: postgresql://postgres@db/postgres
+      KRPII_MIGRATION_DATABASE_URL: postgresql://krpii_owner@db/krpii
+    secrets: [db_superuser_password, db_owner_password, db_app_password, db_retention_password]
+    networks: [db]
+    depends_on:
+      db: {condition: service_healthy}
+
+  admin:
+    <<: *admin
+    environment:
+      KRPII_DATABASE_URL: postgresql://krpii_app@db/krpii
+      # HTTPS 프록시 뒤에 두면 true로 바꾼다
+      KRPII_COOKIE_SECURE: ${KRPII_COOKIE_SECURE:-false}
+      FORWARDED_ALLOW_IPS: ${KRPII_TRUSTED_PROXY:-127.0.0.1}
+    secrets: [db_app_password]
+    ports: ['${KRPII_BIND:-127.0.0.1}:${KRPII_ADMIN_PORT:-8000}:8000']
+    networks: [db, admin]
+    healthcheck: &health
+      test: [CMD, python, -c, 'import urllib.request as u; u.urlopen("http://127.0.0.1:8000/health", timeout=3)']
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
+  internal:
+    <<: *admin
+    command: [uvicorn, --factory, 'app.internal:create_app', --host, 0.0.0.0, --port, '8001', --no-access-log]
+    environment:
+      KRPII_DATABASE_URL: postgresql://krpii_app@db/krpii
+    secrets: [db_app_password, internal_service_key]
+    networks: [db, gateway]
+    healthcheck:
+      <<: *health
+      test: [CMD, python, -c, 'import urllib.request as u; u.urlopen("http://127.0.0.1:8001/health", timeout=3)']
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
+  retention:
+    <<: *admin
+    command: [python, -m, app.retention, --every, '24']
+    environment:
+      KRPII_RETENTION_DATABASE_URL: postgresql://krpii_retention@db/krpii
+    secrets: [db_retention_password]
+    networks: [db]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
+  gateway:
+    <<: *hardened
+    image: krpii-gateway
+    build:
+      context: .
+      dockerfile: krpii-gateway/Dockerfile
+    environment:
+      KRPII_ADMIN_URL: http://internal:8001
+      KRPII_RATE_LIMIT_PER_MINUTE: ${KRPII_RATE_LIMIT_PER_MINUTE:-60}
+    secrets: [internal_service_key, openai_api_key, anthropic_api_key, gemini_api_key]
+    volumes: ['gateway:/data'] # 아직 보내지 못한 요청 기록
+    ports: ['${KRPII_BIND:-127.0.0.1}:${KRPII_GATEWAY_PORT:-8787}:8787']
+    networks: [gateway, internet]
+    healthcheck:
+      <<: *health
+      test: [CMD, node, -e, 'fetch("http://127.0.0.1:8787/health").then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))']
+    depends_on:
+      internal: {condition: service_healthy}
+
+networks:
+  db: {internal: true}
+  gateway: {internal: true}
+  admin:
+  internet:
+
+volumes:
+  db:
+  gateway:
+
+secrets:
+  db_superuser_password: {file: '${KRPII_SECRETS_PATH:-./secrets}/db_superuser_password'}
+  db_owner_password: {file: '${KRPII_SECRETS_PATH:-./secrets}/db_owner_password'}
+  db_app_password: {file: '${KRPII_SECRETS_PATH:-./secrets}/db_app_password'}
+  db_retention_password: {file: '${KRPII_SECRETS_PATH:-./secrets}/db_retention_password'}
+  internal_service_key: {file: '${KRPII_SECRETS_PATH:-./secrets}/internal_service_key'}
+  openai_api_key: {file: '${KRPII_SECRETS_PATH:-./secrets}/openai_api_key'}
+  anthropic_api_key: {file: '${KRPII_SECRETS_PATH:-./secrets}/anthropic_api_key'}
+  gemini_api_key: {file: '${KRPII_SECRETS_PATH:-./secrets}/gemini_api_key'}
