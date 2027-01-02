@@ -10,7 +10,7 @@ updates:
       rust-minor: { update-types: [minor, patch] }
 
   - package-ecosystem: npm
-    directory: /krpii-gateway
+    directories: ['/krpii-gateway', '/krpii-web']
     schedule: { interval: weekly }
     groups:
       npm-minor: { update-types: [minor, patch] }

@@ -64,10 +64,39 @@ pub static CREDIT_CARD_PATTERN: Lazy<Regex> = Lazy::new(|| {
 /// 한국 은행 계좌번호: 은행마다 자릿수 묶음이 다름
 ///   국민 6-2-6, 신한 3-3-6, 우리 4-3-6, 하나 3-6-5, 농협 3-4-4-2, 카카오뱅크 4-2-7 …
 /// 그래서 "하이픈으로 묶인 2~4개 숫자 그룹" 또는 "붙여 쓴 10~14자리"를 후보로 잡고,
-/// 총 자릿수(10~14)와 컨텍스트 키워드로 거른다 (detector.rs).
+/// 총 자릿수(10~14)와 컨텍스트 키워드로 거른다 (detector.rs). 마지막 묶음은 한 자리일 수 있다.
 /// 이전 패턴(3-?2~6-?2~7)은 첫 그룹이 3자리인 은행만 잡아서 재현율이 40.6%였다.
 pub static BANK_ACCOUNT_PATTERN: Lazy<Regex> =
-    Lazy::new(|| compile(r"[0-9]{2,6}(?:-[0-9]{2,7}){1,3}|[0-9]{10,14}"));
+    Lazy::new(|| compile(r"[0-9]{2,6}(?:-[0-9]{2,7}){1,3}(?:-[0-9])?|[0-9]{10,14}"));
+
+/// 띄어 쓴 계좌번호 후보: "1002 123 456789". 숫자가 나열된 문장과 구분하기 어려워
+/// 은행 이름이 바로 붙거나 "계좌" 같은 말이 가까울 때만 쓴다 (detector.rs).
+pub static BANK_ACCOUNT_SPACED_PATTERN: Lazy<Regex> =
+    Lazy::new(|| compile(r"[0-9]{2,6}(?: [0-9]{1,7}){2,4}"));
+
+/// 번호 바로 앞에 붙은 은행 이름 ("국민 ", "우리은행: ", "토스뱅크 ")
+pub static BANK_BEFORE: Lazy<Regex> = Lazy::new(|| compile(&format!(r"(?:{BANKS})(?:은행|뱅크|뱅킹|금고)?[ :]{{0,2}}$")));
+
+/// 번호 바로 뒤에 붙은 은행 이름 (" 국민으로", " 우체국입니다").
+/// "하나 더", "우리 집"처럼 이어지는 일반 단어와 구분하려고 뒤에 올 수 있는 말을 제한한다.
+pub static BANK_AFTER: Lazy<Regex> = Lazy::new(|| {
+    compile(&format!(
+        r"^ ?(?:{BANKS})(?:(?:은행|뱅크|뱅킹|금고)|(?:으로|로|이|인|예|입|맞|여|요|[.,!?)\n]| 맞| 계좌|$))"
+    ))
+});
+
+const BANKS: &str = "국민|KB|신한|우리|하나|기업|IBK|농협|NH|수협|산업|KDB|대구|iM|부산|경남|광주|전북|제주|\
+SC제일|제일|시티|씨티|새마을|우체국|신협|카카오|카뱅|토스|케이|케뱅";
+
+/// 하이픈으로 묶은 12자리 운전면허번호: 지역 11~28 + 연도 2 + 일련 6 + 2.
+/// 묶음 모양이 특이해서 "면허"라는 말이 없어도 본다.
+pub static DRIVER_LICENSE_STRICT_PATTERN: Lazy<Regex> =
+    Lazy::new(|| compile(r"(?:1[1-9]|2[0-8])-[0-9]{2}-[0-9]{6}-[0-9]{2}"));
+
+/// 지역 이름으로 시작하는 옛 운전면허번호: 서울 99-123456-01
+pub static DRIVER_LICENSE_REGION_PATTERN: Lazy<Regex> = Lazy::new(|| {
+    compile(r"(?:서울|부산|대구|인천|광주|대전|울산|경기|강원|충북|충남|전북|전남|경북|경남|제주)[ -]?[0-9]{2}-[0-9]{6}-[0-9]{2}")
+});
 
 /// 이메일 주소 (RFC 5322 단순화 버전)
 pub static EMAIL_PATTERN: Lazy<Regex> =
@@ -175,6 +204,26 @@ pub mod context {
         keywords.iter().any(|k| window.contains(k))
     }
 
+    /// 계좌를 주고받는 대화에서는 "계좌번호 알려 주세요"와 번호가 한두 문장 떨어져 있다.
+    /// 번호 앞 120바이트, 뒤 60바이트에서 찾되, 바로 앞에 "주문번호" 같은 다른 이름표가 있으면 아니라고 본다.
+    pub fn has_bank_context_wide(text: &str, start: usize, end: usize) -> bool {
+        let before = &text[adjust_to_char_boundary(text, start.saturating_sub(120), true)..start];
+        let after = &text[end..adjust_to_char_boundary(text, end + 60, false)];
+        // 080 수신자 부담 번호와 050 안심번호는 계좌가 아니다 ("입금됩니다. 문의는 080-209-2851")
+        let number = &text[start..end];
+        if ["080-", "080 ", "050"].iter().any(|p| number.starts_with(p)) {
+            return false;
+        }
+        let near = &before[adjust_to_char_boundary(before, before.len().saturating_sub(36), true)..];
+        let near = near.replace("계좌번호", "계좌").replace("계좌 번호", "계좌");
+        if ["번호", "코드", "주문", "송장", "접수", "예약", "면허", "여권", "카드", "사업자"].iter().any(|k| near.contains(k)) {
+            return false;
+        }
+        ["계좌", "통장", "입금", "송금", "이체", "은행"]
+            .iter()
+            .any(|k| before.contains(k) || after.contains(k))
+    }
+
     /// UTF-8 char boundary로 인덱스 조정
     fn adjust_to_char_boundary(text: &str, idx: usize, round_up: bool) -> usize {
         if idx >= text.len() {
@@ -211,7 +260,8 @@ mod tests {
             &*RRN_PATTERN, &*ARN_PATTERN, &*BRN_PATTERN, &*CRN_PATTERN,
             &*DRIVER_LICENSE_PATTERN, &*PASSPORT_PATTERN, &*PHONE_MOBILE_PATTERN,
             &*PHONE_LANDLINE_PATTERN, &*CREDIT_CARD_PATTERN, &*BANK_ACCOUNT_PATTERN,
-            &*EMAIL_PATTERN, &*IPV4_PATTERN, &*HEALTH_INSURANCE_PATTERN,
+            &*EMAIL_PATTERN, &*IPV4_PATTERN, &*BANK_ACCOUNT_SPACED_PATTERN,
+            &*BANK_BEFORE, &*BANK_AFTER, &*DRIVER_LICENSE_STRICT_PATTERN, &*DRIVER_LICENSE_REGION_PATTERN, &*HEALTH_INSURANCE_PATTERN,
         ] {
             let _ = re.is_match("x");
         }

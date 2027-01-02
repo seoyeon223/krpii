@@ -29,7 +29,9 @@ SYSTEMS = [
     ("stage1_ner", "KrPII Stage 1 + NER"),
     ("stage1_ner_local", "KrPII Stage 1 + 내장 모델"),
     ("presidio_default", "Presidio (기본)"),
-    ("presidio_kr", "Presidio + 한국 인식기"),
+    ("presidio_ko", "Presidio + 한국어 모델"),
+    ("kopii", "ko-pii (기본)"),
+    ("kopii_veil", "ko-pii + Veil 모델"),
 ]
 PRESIDIO_SCOPE = {"RRN", "ARN", "BRN", "PASSPORT", "DRIVER_LICENSE", "CREDIT_CARD", "PHONE",
                   "EMAIL", "PERSON", "ADDRESS", "BANK_ACCOUNT", "IPV4"}

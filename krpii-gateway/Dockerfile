@@ -29,7 +29,8 @@ WORKDIR /src/krpii-gateway
 COPY krpii-gateway/package.json krpii-gateway/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY krpii-gateway/scripts/build-ner.mjs ./scripts/
-# 모델(8MB)을 받아 SHA-256을 확인한다
+COPY krpii-gateway/models ./models
+# 모델은 저장소의 파일, 토크나이저는 받은 파일. 둘 다 SHA-256을 확인한다
 RUN npm run build:ner
 COPY krpii-gateway/vite.node.config.ts krpii-gateway/tsconfig.json ./
 COPY krpii-gateway/src ./src

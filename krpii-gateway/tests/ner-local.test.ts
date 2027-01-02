@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import app from '../src/app';
 import { detectMany, detectPii } from '../src/lib/detection';
 import { detectDomainPatterns } from '../src/lib/domain-rules';
-import { isLikelyCommonWord } from '../src/lib/name-filter';
+import { isLikelyCommonWord, minNameMargin } from '../src/lib/name-filter';
 import { outsideRedacted, registerLocalNer, type LocalNerSource } from '../src/lib/ner-local';
 import { createRedactor } from '../src/ner-model/sdk.js';
 import type { Env } from '../src/types';
@@ -66,6 +66,17 @@ describe('내장 모델: 게이트웨이 경로', () => {
     expect(sent).toHaveLength(1);
     for (const pii of ['반석태', '800101-1000008', '새솔길 175']) expect(sent[0]).not.toContain(pii);
     expect(sent[0]).toContain('배송을 요청했습니다');
+  });
+
+  it('이름과 주소에 제로폭 문자가 끼어 있어도 가린다', async () => {
+    const sent = stubUpstream();
+    const z = (v: string) => [...v].join('\u200b');
+    const name = z('반석태');
+    const address = z('서울특별시 강남구 새솔길 175');
+    await app.request('/v1/chat/completions', ask(`고객 ${name}님이 ${address}로 배송을 요청했습니다.`), await localEnv());
+    const body = sent[0].replaceAll('\u200b', '');
+    for (const pii of ['반석태', '새솔길']) expect(body).not.toContain(pii);
+    expect(body).toContain('배송을 요청했습니다');
   });
 
   it('NER_SERVICE_URL이 있으면 서버를 쓴다 (서버가 죽어도 내장 모델로 바꾸지 않고 503)', async () => {
@@ -140,6 +151,37 @@ describe('일반 단어 거르기', () => {
     expect(filtered('배우 김민수', '배우 김민수')).toBe(false); // 모르는 어절이 섞임
     expect(filtered('이미 님께 전달', '이미')).toBe(false); // 호칭
     expect(filtered('성명: 이미', '이미')).toBe(false); // 이름 항목
+  });
+});
+
+describe('이름을 받아들이는 확신 기준', () => {
+  const margin = (text: string, word: string) => {
+    const i = text.indexOf(word);
+    return minNameMargin(text, i, i + word.length);
+  };
+  it('이름이 올 자리 < 성과 이름 꼴 < 그 밖의 말 순으로 엄격하다', () => {
+    expect(margin('고객 반석태 문의', '반석태')).toBe(0);
+    expect(margin('마야님이 왔다', '마야')).toBe(0);
+    expect(margin('어제 반석태가 왔다', '반석태가')).toBe(1);
+    expect(margin('리스본의 전경', '리스본')).toBe(2);
+  });
+  it('기준에 못 미치는 이름만 버리고 주소는 그대로 둔다', async () => {
+    const seen: Array<[string, number]> = [];
+    registerLocalNer({
+      ...source,
+      createRedactor: (o) => {
+        const accept = o.acceptSpan as (t: string, s: { start: number; end: number; label: string }, m: number) => boolean;
+        const span = { start: 0, end: 3, label: 'PERSON' };
+        expect(accept('리스본의 전경', span, 1.9)).toBe(false);
+        expect(accept('리스본의 전경', span, 2)).toBe(true);
+        expect(accept('리스본의 전경', { ...span, label: 'ADDRESS' }, 0.1)).toBe(true);
+        return source.createRedactor({ ...o, acceptSpan: (t: string, s: typeof span, m: number) => (seen.push([t.slice(s.start, s.end), m]), accept(t, s, m)) });
+      },
+    });
+    const found = await detectPii('어제 회의에서 반석태가 발표를 맡았다', 'balanced', await localEnv());
+    expect(found.map((m) => m.matched_text)).toEqual(['반석태']);
+    expect(seen).toHaveLength(1); // 엔진이 범위마다 확신 값을 넘겨준다
+    expect(seen[0][1]).toBeGreaterThan(1);
   });
 });
 

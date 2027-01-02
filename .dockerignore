@@ -9,5 +9,6 @@
 !krpii-gateway/vite.node.config.ts
 !krpii-gateway/scripts/build-ner.mjs
 !krpii-gateway/src
+!krpii-gateway/models
 krpii-gateway/src/wasm
 krpii-gateway/src/ner-model

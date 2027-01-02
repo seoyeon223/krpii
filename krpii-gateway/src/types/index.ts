@@ -9,7 +9,7 @@ export interface Config {
   KRPII_VERSION: string;
   NER_SERVICE_URL?: string;
   NER_API_KEY?: string;
-  /** 내장 이름·주소 모델이 요청 하나에서 검사할 최대 글자 수 (기본 30000, lib/ner-local.ts) */
+  /** 내장 이름·주소 모델이 요청 하나에서 검사할 최대 글자 수 (기본 24000, lib/ner-local.ts) */
   KRPII_NER_MAX_CHARS?: string;
   /** 'off'면 내장 모델 결과를 재사용하지 않고 매 요청 전부 다시 검사한다 (lib/ner-cache.ts) */
   KRPII_NER_CACHE?: string;

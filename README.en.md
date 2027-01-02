@@ -68,28 +68,29 @@ flowchart LR
 - **If policies cannot be fetched, requests are blocked.** The gateway keeps using the last copy for up to five minutes and then answers 503.
 - **Three roles**: administrator, team manager (own team only) and auditor (read only). Every role is tested against every API route and page.
 - The gateway alone can also run on Cloudflare Workers, without the admin screens.
+- The same detection engine also powers a [web page that masks files in the browser](https://seoyeon223.github.io/krpii/) ([krpii-web](./krpii-web/README.md)).
 
 ## Measurements
 
-**Accuracy** on synthetic Korean business documents with fake data ([method and data](./benchmark/README.md), Korean):
+**Accuracy**, as recall / precision. An item counts as found only if every character is masked. ([method, data and comparison with other tools](./benchmark/README.md), Korean)
 
-| 600 documents, 1,315 PII items | Numbers only (`fast`) | With built-in model (`balanced`) | Microsoft Presidio with Korean recognizers |
-|---|---|---|---|
-| Recall | 57.8% | 97.3% | 36.4% |
-| Precision | 98.6% | 98.8% | 89.1% |
+| Test | Patterns only (`fast`) | With built-in model (`balanced`) |
+|---|---|---|
+| **K-PII-Bench business documents** (1,000 synthetic documents, the most neutral test) | 45.2% / 100% | **84.6% / 98.0%** |
+| Our own synthetic documents (600) | 57.8% / 98.6% | 97.4% / 99.2% |
 
-A new set of 1,000 documents gave 96.6% recall and 98.0% precision in `balanced` mode. These figures favour the built-in model, because it was trained on similar synthetic text. On real news and review sentences it found 69% of personal names and wrongly masked something in 8.8% of sentences that had no name.
+On K-PII-Bench the built-in model fully masks 77% of names and only **50% of addresses**. Our own documents favour KrPII, because its rules were tuned on them. ko-pii with its optional 143 MB model is more accurate on K-PII-Bench (97.1% / 99.3%); the KrPII model is 15.5 MB.
 
 **Added latency**, measured against a mock LLM and excluding the LLM's own time:
 
 | Mode | Text length | Concurrent requests | Added p50 | Added p95 |
 |---|---|---|---|---|
-| `fast` | average 61 characters | 1 | 1.0 ms | **3.3** ms |
-| `fast` | average 61 characters | 10 | 7.8 ms | 13.4 ms |
-| `fast` | about 1,000 characters | 1 | 1.0 ms | 1.6 ms |
-| `balanced` | average 61 characters | 1 | 24.7 ms | **33.1** ms |
-| `balanced` | average 61 characters | 10 | 68.8 ms | 103.6 ms |
-| `balanced` | about 1,000 characters | 1 | 422 ms | 505 ms |
+| `fast` | average 61 characters | 1 | 0.8 ms | **1.6** ms |
+| `fast` | average 61 characters | 10 | 5.5 ms | 9.8 ms |
+| `fast` | about 1,000 characters | 1 | 1.0 ms | 2.9 ms |
+| `balanced` | average 61 characters | 1 | 35.4 ms | **45.1** ms |
+| `balanced` | average 61 characters | 10 | 102.4 ms | 125.1 ms |
+| `balanced` | about 1,000 characters | 1 | 618 ms | 667 ms |
 
 <sub>2 January 2027, Apple M1, in the same container image that the install uses. 1,000 requests per row, or 50 for the 1,000-character rows.</sub>
 
@@ -106,4 +107,4 @@ A new set of 1,000 documents gave 96.6% recall and 98.0% precision in `balanced`
 
 ## License
 
-MIT. The built-in name and address model is [newmean-ai/pii](https://github.com/newmean-ai/pii) (Apache-2.0).
+MIT, except the built-in model file, which is CC BY-SA 4.0 ([notice](./krpii-gateway/models/krpii-ner-ko/NOTICE.md)). It is based on [newmean-ai/pii](https://github.com/newmean-ai/pii) (Apache-2.0).

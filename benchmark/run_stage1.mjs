@@ -33,6 +33,7 @@ for (const d of docs) {
     JSON.stringify({
       id: d.id,
       preds: preds.map((p) => ({ type: p.entity_type, start: p.start, end: p.end })),
+      ...(process.env.BENCH_MS && { ms: +times.at(-1).toFixed(4) }), // 매번 달라지므로 저장소의 결과에는 넣지 않는다
     }),
   );
 }
