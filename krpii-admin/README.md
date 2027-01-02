@@ -138,6 +138,6 @@ API나 화면을 추가하면 `tests/test_api.py`의 역할 표에도 넣어야 
 KRPII_TEST_DATABASE_URL=postgresql://postgres:dev@127.0.0.1/postgres uv run pytest
 ```
 
-게이트웨이와 함께 띄우는 연동 테스트는 `krpii-gateway`에서 `npm run build:wasm && npm run build:node`를 한 뒤 `uv run pytest integration`. `uv sync --group e2e`를 하면 Chrome으로 화면을 조작하는 테스트도 함께 돈다.
+게이트웨이와 함께 띄우는 연동 테스트는 `krpii-gateway`에서 `npm run build:wasm && npm run build:node`를 한 뒤 `uv run pytest integration`. `uv sync --group e2e`를 하면 Chrome으로 화면을 조작하는 테스트와 공격 시도 테스트(`test_attack.py`)도 함께 돈다.
 
 테스트 뒤에 로컬 DB를 계속 쓰려면 `setup_db.py`를 다시 실행해 비밀번호를 맞춘다.

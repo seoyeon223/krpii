@@ -19,7 +19,7 @@
 import { Hono } from 'hono';
 import type { Env, RequestContext, Upstream } from '../types';
 import { unmaskResponseBody } from '../lib/body';
-import { blockOrPass, maskOrReject, modelOrReject, reserveOrReject } from '../lib/guards';
+import { blockOrPass, maskOrReject, headersOrReject, modelOrReject, reserveOrReject } from '../lib/guards';
 import { MaskingSession } from '../lib/masking';
 import { logAuditEvent } from '../lib/audit';
 import { authMiddleware } from '../middleware/auth';
@@ -63,6 +63,9 @@ openaiRouter.post('/chat/completions', async (c) => {
   const isStream = body.stream === true;
   const model = await modelOrReject(c, ctx, body, upstream);
   if (model instanceof Response) return model;
+  // organization/project 헤더는 다른 제공자에게는 보내지 않는다
+  const passHeaders = await headersOrReject(c, ctx, model, upstream, upstream === 'openai' ? ['openai-organization', 'openai-project'] : []);
+  if (passHeaders instanceof Response) return passHeaders;
 
   // ─── 1) 요청 PII 마스킹 ───
   // 본문 전체(메시지 텍스트, role:tool 결과, 이전 턴 tool_calls 인자, 그 밖의 필드)를 검사한다.
@@ -98,13 +101,7 @@ openaiRouter.post('/chat/completions', async (c) => {
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${realKey}`,
-      // OpenAI organization/project 헤더 패스스루 (다른 제공자에게는 보내지 않는다)
-      ...(upstream === 'openai' && c.req.header('openai-organization')
-        ? { 'OpenAI-Organization': c.req.header('openai-organization')! }
-        : {}),
-      ...(upstream === 'openai' && c.req.header('openai-project')
-        ? { 'OpenAI-Project': c.req.header('openai-project')! }
-        : {}),
+      ...passHeaders,
     },
     body: JSON.stringify(body),
   });

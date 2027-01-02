@@ -1,7 +1,8 @@
 /**
- * 업스트림을 부르기 전에 요청을 막는 검사 네 가지 (OpenAI·Gemini·Anthropic 핸들러 공통).
+ * 업스트림을 부르기 전에 요청을 막는 검사 다섯 가지 (OpenAI·Gemini·Anthropic 핸들러 공통).
  *
  *   modelOrReject   : model 값 확인. 모델 이름 형식이 아니거나 PII가 있으면 400
+ *   headersOrReject : 업스트림에 넘길 헤더 확인. 형식이 다르거나 PII가 있으면 400
  *   maskOrReject    : 본문 마스킹. balanced 모드에서 NER을 쓸 수 없으면 503 (fail-closed),
  *                     내장 모델이 한 요청에서 검사할 수 있는 길이를 넘으면 413
  *   blockOrPass     : 팀 정책(또는 block_on_pii)이 막는 유형이 있으면 403
@@ -70,6 +71,35 @@ export async function modelOrReject(
     'invalid_model',
     'Request blocked: "model" is not a valid model name or contains personal information, so it was not sent.',
   );
+}
+
+const API_VERSION = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * 클라이언트가 보낸 헤더 중 업스트림에 넘길 것만 골라 돌려준다. 본문 검사를 거치지 않으므로 여기서 확인한다.
+ * 쉼표로 나눈 값이 저마다 모델 이름과 같은 모양이고 PII가 없어야 한다 (베타 기능 이름, org-..., proj_...).
+ */
+export async function headersOrReject(
+  c: Ctx,
+  ctx: RequestContext,
+  model: string | null,
+  upstream: Upstream,
+  names: string[],
+): Promise<Record<string, string> | Response> {
+  const out: Record<string, string> = {};
+  for (const name of names) {
+    const value = c.req.header(name);
+    if (!value) continue;
+    const matches = detectStage1(value);
+    const wellFormed = name === 'anthropic-version' ? API_VERSION.test(value) : value.split(',').every((v) => looksLikeModelName(v.trim()));
+    if (wellFormed && matches.length === 0) {
+      out[name] = value;
+      continue;
+    }
+    await logAuditEvent(c.env, ctx, { upstream, model, matches, status: 400, blocked_reason: 'invalid_header' });
+    return errorResponse(c, 400, 'invalid_header', `Request blocked: the "${name}" header is malformed or contains personal information, so it was not sent.`);
+  }
+  return out;
 }
 
 /** 정책이 막는 유형이 있으면 403. 업스트림에는 아무것도 보내지 않는다 */

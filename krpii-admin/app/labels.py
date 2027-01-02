@@ -18,7 +18,7 @@ UPSTREAM = {"openai": "OpenAI", "anthropic": "Anthropic", "gemini": "Gemini"}
 MODE = {"fast": "번호만 (fast)", "balanced": "번호 + 이름·주소 (balanced)"}
 OUTCOME = {"ok": "통과", "blocked": "차단", "error": "오류"}
 REASON = {
-    "policy_block": "정책", "invalid_model": "잘못된 모델 이름", "ner_unavailable": "이름·주소 탐지 불가", "ner_input_too_long": "너무 긴 글",
+    "policy_block": "정책", "invalid_model": "잘못된 모델 이름", "invalid_header": "잘못된 헤더", "ner_unavailable": "이름·주소 탐지 불가", "ner_input_too_long": "너무 긴 글",
     "budget_exceeded": "예산 초과", "budget_unavailable": "예산 확인 불가",
 }
 ACTION = {

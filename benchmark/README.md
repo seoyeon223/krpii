@@ -21,6 +21,26 @@
 - **인명은 NER을 붙여야 잡힌다**(Stage 1: 0% → Stage 1+NER: 69.1%). 단계를 나눈 설계의 근거다. 다만 3명 중 1명은 여전히 놓친다.
 - **주소는 내장 모델만 끝까지 가린다(100%, 나머지는 0%).** NER 서버는 KoELECTRA가 시·구는 잡지만 도로명·건물번호·동호수가 남는다(글자 기준 30% 마스킹). 부분 마스킹은 실패로 쳤다. 아래 "알려진 약점" 참고.
 
+### 새 문서 1,000건으로 다시 재기 (2027-01-02)
+
+탐지 규칙을 다듬을 때 본 적 없는 시드로 새로 만들어 쟀다. PII 2,236개, decoy 907개. 표 전체: [results/tables_1000.md](./results/tables_1000.md)
+
+| | Stage 1 | Stage 1 + 내장 모델 |
+|---|---|---|
+| 재현율 | 54.9% | 96.6% |
+| 정밀도 | 98.5% | 98.0% |
+| decoy 오탐률 | 2.1% | 2.1% |
+
+설치형을 만들기 전(`main`) 코드로 같은 문서를 돌린 예측과 바이트까지 같다. 생성 템플릿은 600건과 같으므로 "처음 보는 문서"가 아니라 "처음 보는 값"에 대한 결과다.
+
+```bash
+mkdir -p /tmp/d1000
+python benchmark/generate_dataset.py --seed 20270102 --n 1000 --out /tmp/d1000/data.jsonl
+node benchmark/run_stage1.mjs /tmp/d1000/data.jsonl /tmp/d1000/preds_stage1.jsonl
+node benchmark/run_ner_local.mjs /tmp/d1000/data.jsonl /tmp/d1000/preds_stage1_ner_local.jsonl
+python benchmark/score.py /tmp/d1000/data.jsonl /tmp/d1000
+```
+
 ## 방법
 
 ### 데이터셋 — [`generate_dataset.py`](./generate_dataset.py)

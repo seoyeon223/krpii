@@ -26,8 +26,9 @@ import { echoRouter } from './handlers/echo';
 
 const app = new Hono<{ Bindings: Env; Variables: { ctx?: RequestContext } }>();
 
-// 쿼리 문자열은 로그에 남기지 않는다 (개인정보가 들어올 수 있다)
-app.use('*', logger((line) => console.log(line.replace(/\?\S*/, ''))));
+// 아는 경로만 로그에 남긴다. 쿼리 문자열과 모르는 경로에는 개인정보가 들어올 수 있다
+const LOGGED_PATHS = new Set(['/health', '/v1/version', '/demo', '/demo/detect', '/v1/chat/completions', '/v1/models', '/v1/messages']);
+app.use('*', logger((line) => console.log(line.replace(/ (\/[^\s?]*)\S*/, (_, path) => (LOGGED_PATHS.has(path) ? ` ${path}` : ' (other)')))));
 app.use(
   '*',
   cors({
@@ -66,7 +67,7 @@ app.notFound((c) =>
     {
       error: {
         type: 'not_found',
-        message: `Route ${c.req.method} ${c.req.path} not found`,
+        message: 'Route not found',
       },
     },
     404,

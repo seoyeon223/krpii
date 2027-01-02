@@ -61,16 +61,17 @@ def up(url):
 
 class Stack:
     def __init__(self, db, tmp):
-        self.tmp, self.procs, self.sent = tmp, {}, []
+        self.tmp, self.procs, self.sent, self.sent_headers = tmp, {}, [], []
         (tmp / "db_app_password").write_text(db.passwords["app"])
         (tmp / "internal_service_key").write_text("k" * 48)
         (tmp / "openai_api_key").write_text("sk-real")
         self.env = {"PATH": os.environ["PATH"], "KRPII_SECRETS_DIR": str(tmp), "KRPII_DATABASE_URL": db.url("app"), "KRPII_COOKIE_SECURE": "false"}
         self.admin, self.internal, self.gateway = (f"http://127.0.0.1:{free_port()}" for _ in range(3))
-        sent = self.sent
+        sent, sent_headers = self.sent, self.sent_headers
 
         class Llm(BaseHTTPRequestHandler):
             def do_POST(self):
+                sent_headers.append(str(self.headers))
                 sent.append(self.rfile.read(int(self.headers["content-length"])).decode())
                 # BROKEN: 받은 본문을 JSON이 아닌 채로 돌려준다. REFUSE: 본문을 담은 오류를 준다
                 out = ("x" + sent[-1]).encode() if "BROKEN" in sent[-1] else sent[-1].encode() if "REFUSE" in sent[-1] else b'{"choices":[]}'
@@ -132,21 +133,6 @@ class Stack:
         self.sent.clear()
         status, body, _ = call(f"{self.gateway}/v1/chat/completions", {"model": "m", **body}, Authorization=f"Bearer {key}")
         return status, (body.get("error") or {}).get("type")
-
-
-@pytest.fixture(scope="module")
-def stack(db, tmp_path_factory):
-    if not (GATEWAY / "dist/server.js").exists():
-        pytest.fail("먼저 krpii-gateway에서 npm run build:node")
-    s = Stack(db, tmp_path_factory.mktemp("stack"))
-    try:
-        s.start_internal()
-        s.start_uvicorn("admin", "app.main:create_app", s.admin)
-        s.login()
-        s.start_gateway()
-        yield s
-    finally:
-        s.close()
 
 
 def test_policy_change_key_issue_and_revoke_reach_the_gateway(stack):

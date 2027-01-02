@@ -1,6 +1,6 @@
 """요청 본문. 모르는 필드는 거부한다."""
 
-import logging
+import re
 from typing import Annotated
 
 from fastapi import Request
@@ -26,9 +26,10 @@ async def invalid_request(_: Request, exc: RequestValidationError) -> JSONRespon
     return JSONResponse({"detail": [{"loc": e["loc"], "msg": e["msg"]} for e in exc.errors()]}, 422)
 
 
-def hide_query(record: logging.LogRecord) -> bool:
-    """uvicorn 접속 로그에서 쿼리 문자열을 뺀다. 검색창에 개인정보를 넣는 사람이 있다."""
-    if isinstance(record.args, tuple) and len(record.args) == 5:
-        client, method, path, *rest = record.args
-        record.args = (client, method, str(path).split("?")[0], *rest)
-    return True
+ID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|vk_[0-9a-f]{32}")
+
+
+def safe_path(path: str, known: frozenset[str]) -> str:
+    """접속 로그에 남길 경로. 쿼리 문자열을 빼고, 경로에 쓰는 단어와 ID가 아닌 부분은 *로 바꾼다.
+    검색창이나 주소창에 개인정보를 넣는 사람이 있다."""
+    return "/".join(p if p in known or ID.fullmatch(p) else "*" for p in path.split("?")[0].split("/"))

@@ -12,7 +12,6 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from app.schemas import hide_query
 from tests.conftest import ROOT
 from tests.test_api import MATRIX, api, new_key, new_team, reset_attempts, send, world  # noqa: F401
 from tests.test_policies_keys import AUTH, internal  # noqa: F401
@@ -169,9 +168,14 @@ def test_every_change_is_recorded(world, app):
         assert app.execute(query, (a.me["id"],)).fetchone()[0] == before + 1, (method, path)
 
 
-def test_access_log_drops_query(caplog):
-    record = logging.LogRecord("uvicorn.access", 20, "", 0, '%s - "%s %s HTTP/%s" %d', ("1.1.1.1", "GET", f"/api/logs/requests?model={RRN}", "1.1", 422), None)
-    assert hide_query(record) and record.getMessage() == '1.1.1.1 - "GET /api/logs/requests HTTP/1.1" 422'
+@pytest.mark.parametrize("path, logged", [
+    (f"/api/logs/requests?model={RRN}", "/api/logs/requests"), ("/static/app.css", "/static/app.css"), ("/", "/"),
+    (TEAM_PATH := f"/api/teams/{uuid.uuid4()}/keys/vk_{'0' * 32}/revoke", TEAM_PATH), ("/api/teams/x/policies/RRN", "/api/teams/*/policies/RRN"),
+    (f"/teams/{RRN}", "/teams/*"), ("/hong@example.com", "/*"), ("/hong", "/*"), ("/static/%ED%99%8D", "/static/*"),
+])
+def test_access_log_hides_unknown_paths(api, path, logged):
+    record = logging.LogRecord("uvicorn.access", 20, "", 0, '%s - "%s %s HTTP/%s" %d', ("1.1.1.1", "GET", path, "1.1", 422), None)
+    assert logging.getLogger("uvicorn.access").filter(record) and record.getMessage() == f'1.1.1.1 - "GET {logged} HTTP/1.1" 422'
 
 
 # ─── 보존 기간 ───

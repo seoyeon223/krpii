@@ -14,7 +14,7 @@ import uuid
 
 import pytest
 
-from integration.test_gateway import EMAIL, PASSWORD, RRN, call, stack, wait  # noqa: F401
+from integration.test_gateway import EMAIL, PASSWORD, RRN, call, wait
 
 sync_playwright = pytest.importorskip("playwright.sync_api").sync_playwright
 

@@ -40,6 +40,9 @@ dc logs retention | grep -q '보존 기간이 지난 기록 삭제' || fail "삭
   KRPII_E2E_LOGIN="root@example.com:$password" uv run pytest -q -s integration/test_browser.py)
 echo "브라우저 점검까지 $((SECONDS - start))초"
 
+# 주소에 든 개인정보도 로그에 남지 않아야 한다 (아래에서 찾는다)
+for url in "localhost:$KRPII_GATEWAY_PORT/v1/800101-1000008" "localhost:$KRPII_ADMIN_PORT/teams/hong@example.com"; do curl -s -o /dev/null "http://$url"; done
+
 # 다시 만들어도 데이터가 남고, 로그에 개인정보와 비밀값이 없다
 before=$(dc exec -T db psql -U postgres -d krpii -Atc 'SELECT count(*) FROM request_logs')
 dc up -d --force-recreate --wait

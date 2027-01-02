@@ -18,10 +18,13 @@
 - **내장 이름·주소 모델 (선택).** `npm run deploy:ner`로 배포하면 newmean-ai/pii small(Apache-2.0)이 Worker 안에서 돌아 NER 서버 없이 `balanced` 모드를 쓴다 (`src/index.builtin-ner.ts`, `lib/ner-local.ts`, `scripts/build-ner.mjs`). `NER_SERVICE_URL`이 있으면 지금처럼 서버를 쓰고, 기본 배포(`npm run deploy`)는 바뀌지 않는다
 - 내장 모델이 이미 검사한 텍스트의 결과를 재사용 (`lib/ner-cache.ts`). 해시와 위치만 isolate 메모리에 두고 가상키끼리 나누지 않는다. `KRPII_NER_CACHE=off`로 끌 수 있다
 - 이름으로 잘못 찾은 일반 단어 거르기 (`lib/name-filter.ts`), 의료·금융 도메인 규칙의 TypeScript판 (`lib/domain-rules.ts`)
+- 지연 측정(`scripts/bench-latency.mjs`), 실제 LLM 확인(`scripts/check-real-llm.mjs`), 공격 시도 테스트(`krpii-admin/integration/test_attack.py`), 영어 README
 - 413 `ner_input_too_long`: 내장 모델이 한 요청에서 검사할 수 있는 길이를 넘은 경우
 - KLUE-NER 실제 문장으로 인명 탐지를 재는 스크립트 (`benchmark/klue/`)
 
 ### Security
+- **LLM으로 전달하는 헤더 검사.** `anthropic-beta`, `anthropic-version`, `OpenAI-Organization`, `OpenAI-Project`가 검사 없이 전달되어 차단 정책을 우회하던 문제. 형식이 다르거나 PII가 있으면 400 `invalid_header` (`lib/guards.ts`, [점검 9](./SECURITY.md#점검-9-설치본-직접-공격))
+- **로그에 모르는 경로를 남기지 않음.** 주소 경로에 든 개인정보가 게이트웨이와 관리자 서비스의 접속 로그에 남던 문제 (`app.ts`, `krpii-admin/app/schemas.py`). 게이트웨이의 404 응답도 경로를 되돌려주지 않는다
 - **가상키 원본을 저장하지 않음 (호환되지 않는 변경).** KV는 SHA-256 해시로 조회하고, 감사 로그·예산·rate limit은 별도 ID(`vk_...`)를 쓴다. 이전에 발급한 가상키는 401이 되므로 다시 발급해야 한다 (`lib/vkey.ts`, `create-vkey.mjs` 출력 형식 변경, [SETUP.md](./SETUP.md#가상키-발급))
 - 클라이언트가 끊거나 업스트림이 도중에 실패한 스트림도 감사 로그와 예산에 반영 (`lib/sse.ts`)
 - 요청 로그에 쿼리 문자열을 남기지 않음 (`app.ts`)
