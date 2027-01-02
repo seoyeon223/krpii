@@ -9,6 +9,7 @@
 
 ### Added
 - **Node에서 실행 (설치형).** `npm run build:node`, `npm run start:node`. 저장소 접근을 인터페이스(`KeyStore`, `UpstreamKeys`, `AuditSink`, `BudgetStore`, `RateLimiter`)로 분리하고 Cloudflare와 Node 구현을 `src/platform/`에 둔다. 실제 LLM 키는 시크릿 파일로 받는다. 이름·주소 모델은 워커 스레드에서 돌아 긴 글을 검사하는 동안 다른 요청이 멈추지 않는다 (`KRPII_NER_THREADS`). 일일 예산과 데모 경로는 지원하지 않는다 ([SETUP.md](./SETUP.md#내-서버에서-실행-node))
+- **관리자 서비스 로그인과 역할.** FastAPI로 로그인, 팀·사용자 API와 관리자·팀 관리자·감사자 역할 (`krpii-admin/app/`). 역할과 API의 모든 조합을 테스트하고, 표에 없는 API가 생기면 CI가 실패한다
 - **관리자 서비스 DB 스키마.** PostgreSQL 마이그레이션(`krpii-admin/`). 계정을 셋으로 나눠 앱은 기록을 추가·조회만 할 수 있고, 지우는 일은 보존 기간이 지난 기록만 별도 계정이 한다. 아직 게이트웨이와 연결되지 않았다
 - **Gemini 업스트림.** `create-vkey.mjs --upstream gemini`로 만든 가상키는 `/v1/chat/completions`·`/v1/models`를 Google의 OpenAI 호환 API로 보낸다. `total_tokens`에만 잡히는 사고 토큰도 출력 비용으로 계산하고, `extra_content.google.thought_signature`는 바꾸지 않는다
 - **내장 이름·주소 모델 (선택).** `npm run deploy:ner`로 배포하면 newmean-ai/pii small(Apache-2.0)이 Worker 안에서 돌아 NER 서버 없이 `balanced` 모드를 쓴다 (`src/index.builtin-ner.ts`, `lib/ner-local.ts`, `scripts/build-ner.mjs`). `NER_SERVICE_URL`이 있으면 지금처럼 서버를 쓰고, 기본 배포(`npm run deploy`)는 바뀌지 않는다

@@ -1,6 +1,6 @@
 # krpii-admin
 
-설치형 KrPII Gateway의 관리자 서비스. 지금은 **DB 스키마와 마이그레이션만** 있다 (로그인, API, 화면은 아직 없다).
+설치형 KrPII Gateway의 관리자 서비스. 지금은 로그인, 역할, 팀·사용자 API까지 있다. 정책과 가상키 API, 화면은 아직 없고 게이트웨이와도 연결되지 않았다.
 
 ## 준비
 
@@ -24,6 +24,41 @@ KRPII_MIGRATION_DATABASE_URL="postgresql://krpii_owner:$(cat secrets/db_owner_pa
 
 둘 다 여러 번 실행해도 된다.
 
+## 실행
+
+```bash
+export KRPII_SECRETS_DIR=secrets
+uv run python -m app.create_admin admin@example.com     # 첫 관리자. 비밀번호를 물어본다
+KRPII_COOKIE_SECURE=false uv run uvicorn --factory app.main:create_app --port 8000
+```
+
+| 환경 변수 | 기본값 | 설명 |
+|---|---|---|
+| `KRPII_DATABASE_URL` | `postgresql://krpii_app@127.0.0.1/krpii` | `krpii_app` 계정. 기록을 고칠 수 있는 계정이면 시작하지 않는다 |
+| `KRPII_SECRETS_DIR` | `/run/secrets` | `db_app_password` 파일이 있는 곳 |
+| `KRPII_COOKIE_SECURE` | `true` | HTTPS 없이 쓸 때만 `false`. 끄면 세션 쿠키가 평문으로 오간다 |
+| `KRPII_SESSION_HOURS` | `12` | 로그인 유지 시간 |
+
+프록시 뒤에 둘 때는 uvicorn에 `--proxy-headers --forwarded-allow-ips <프록시 주소>`를 준다. 빠뜨리면 모든 사용자가 같은 IP로 보여 로그인 시도 제한을 함께 쓴다.
+
+## 로그인과 역할
+
+| API | 관리자 | 팀 관리자 | 감사자 |
+|---|---|---|---|
+| `GET /api/teams`, `/api/teams/{id}`, `/api/users` | 전체 | 자기 팀 | 전체 |
+| `POST /api/teams`, `PATCH /api/teams/{id}` | O | 403 | 403 |
+| `POST /api/users`, `PATCH /api/users/{id}` | O | 403 | 403 |
+| `POST /api/auth/login`, `logout`, `password`, `GET /api/auth/me` | O | O | O |
+
+- 다른 팀의 데이터는 403이 아니라 404. 있는지도 알려주지 않는다.
+- 로그인하면 `HttpOnly`, `SameSite=Strict` 쿠키와 `csrf_token`을 준다. GET이 아닌 요청은 `X-CSRF-Token` 헤더가 필요하다.
+- 비밀번호는 Argon2id, 세션은 해시만 저장한다. 계정을 막거나 비밀번호를 재설정하면 세션이 바로 끝난다.
+- 시도 제한(15분): 이메일과 IP 조합 5회, IP 30회, 이메일 50회.
+- 모든 변경과 로그인은 `admin_logs`에 같은 트랜잭션으로 남는다.
+- 마지막 관리자는 막거나 역할을 바꿀 수 없다.
+
+API를 추가하면 `tests/test_api.py`의 역할 표에도 넣어야 한다. 빠뜨리면 테스트가 실패한다.
+
 ## 계정
 
 | 계정 | 쓰는 곳 | 기록(`request_logs`, `admin_logs`)에 할 수 있는 일 |
@@ -43,6 +78,7 @@ KRPII_MIGRATION_DATABASE_URL="postgresql://krpii_owner:$(cat secrets/db_owner_pa
 | `virtual_keys` | 키 해시, 제공자, 탐지 모드, 마지막 사용·폐기 시각. 해시·팀·제공자는 바꿀 수 없다 |
 | `request_logs` | 요청 기록. 글이 들어갈 수 없는 형식만 받는다 |
 | `admin_logs` | 누가 무엇을 어떻게 바꿨는지 (변경 전후 값) |
+| `login_attempts` | 로그인 시도 (이메일은 해시) |
 | `settings` | 보존 기간 (기본 90일, 30일 이상) |
 
 기록이 가리키는 팀·사용자·키는 지우지 않고 `archived`, `disabled_at`, `revoked_at`으로 막는다.
