@@ -13,6 +13,7 @@
 
 import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { AuditSink, Env, KeyStore, RateLimiter, Upstream, UpstreamKeys, VirtualKey } from '../types';
 
@@ -95,6 +96,8 @@ export interface NodeSettings {
   auditFile: string;
   secretsDir: string;
   rateLimitPerMinute: number;
+  /** 이름·주소 모델을 돌릴 스레드 수 */
+  nerThreads: number;
 }
 
 function positiveInt(name: string, raw: string | undefined, fallback: number, max = Number.MAX_SAFE_INTEGER): number {
@@ -113,6 +116,8 @@ export function readSettings(vars: NodeJS.ProcessEnv): NodeSettings {
     auditFile: join(dataDir, 'audit.jsonl'),
     secretsDir: vars.KRPII_SECRETS_DIR || '/run/secrets',
     rateLimitPerMinute: positiveInt('KRPII_RATE_LIMIT_PER_MINUTE', vars.KRPII_RATE_LIMIT_PER_MINUTE, 60),
+    // 코어 하나는 요청 처리에 남긴다
+    nerThreads: positiveInt('KRPII_NER_THREADS', vars.KRPII_NER_THREADS, Math.min(4, Math.max(1, availableParallelism() - 1)), 64),
   };
 }
 

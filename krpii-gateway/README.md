@@ -73,6 +73,7 @@ node scripts/demo.mjs
 | `src/index.node.ts` | Node 진입점 (`build:node`, `start:node`) |
 | `src/platform/cloudflare.ts` | 저장소 인터페이스의 Cloudflare 구현 (KV, D1, Durable Object) |
 | `src/platform/node.ts` | 저장소 인터페이스의 Node 구현 (파일, 메모리) |
+| `src/platform/node-ner-pool.ts`, `src/ner-worker.node.ts` | 이름·주소 모델을 워커 스레드에서 실행 (Node) |
 | `src/types/index.ts` | `Env`: 앱이 쓰는 저장소 인터페이스 |
 | `src/app.ts` | Hono 라우팅 (테스트가 직접 import) |
 | `src/lib/stage1.ts` | WASM 호출. 미초기화 시 예외 (fail-closed) |
@@ -91,6 +92,7 @@ node scripts/demo.mjs
 | `tests/properties.test.ts` | 속성 테스트 (fast-check) |
 | `tests/gemini.test.ts` | Gemini 업스트림 (주소·키, 마스킹, 사고 토큰 비용) |
 | `tests/node-platform.test.ts` | Node 구현, 끊긴 스트림의 감사 기록 |
+| `tests/node-ner-pool.test.ts` | 모델 워커 풀 (분배, 스레드 종료, 대기열) |
 | `scripts/smoke-node.mjs` | 빌드한 Node 서버를 띄워 끝까지 점검 (CI) |
 | `tests/hardening.test.ts` | 데모 rate limit, Anthropic 스트림 형식, 일일 예산 |
 

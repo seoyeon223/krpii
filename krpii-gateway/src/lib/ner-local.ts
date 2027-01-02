@@ -16,8 +16,14 @@ import { clearNerCache, getCached, nerCacheKey, putCached } from './ner-cache';
 import { redactSpans } from './redact';
 
 /** SDK(src/ner-model/sdk.js)에서 쓰는 부분만 */
-interface LocalRedactor {
-  detect(text: string): Promise<Array<{ start: number; end: number; label: string }>>;
+export interface LocalRedactor {
+  detect(text: string): Promise<NerSpan[]>;
+}
+
+export interface NerSpan {
+  start: number;
+  end: number;
+  label: string;
 }
 
 export interface LocalNerSource {
@@ -37,11 +43,12 @@ export class NerInputTooLongError extends Error {
   }
 }
 
-let registered: LocalNerSource | null = null;
+let registered: (() => Promise<LocalRedactor>) | null = null;
 let loading: Promise<LocalRedactor> | null = null;
 
-export function registerLocalNer(source: LocalNerSource | null): void {
-  registered = source;
+/** 모델 파일을 주면 이 스레드에서 돌린다 (Workers). 설치형은 워커 스레드 풀을 만드는 함수를 준다 */
+export function registerLocalNer(source: LocalNerSource | (() => Promise<LocalRedactor>) | null): void {
+  registered = typeof source === 'object' && source ? () => createLocalRedactor(source) : source;
   loading = null;
   clearNerCache(); // 다른 모델의 결과를 쓰지 않는다
 }
@@ -57,8 +64,15 @@ export function hasLocalNer(): boolean {
 function load(): Promise<LocalRedactor> {
   if (loading) return loading;
   if (!registered) return Promise.reject(new Error('built-in NER model is not registered'));
-  const { createRedactor, model, tokenizer, wasm } = registered;
-  loading = createRedactor({
+  loading = registered().catch((err) => {
+    loading = null; // 다음 요청에서 다시 시도
+    throw err;
+  });
+  return loading;
+}
+
+export function createLocalRedactor({ createRedactor, model, tokenizer, wasm }: LocalNerSource): Promise<LocalRedactor> {
+  return createRedactor({
     size: 'small',
     labels: ['PERSON', 'ADDRESS'],
     strictShortNames: true,
@@ -72,11 +86,7 @@ function load(): Promise<LocalRedactor> {
       arrayBuffer: async () => (url.endsWith('.json') ? tokenizer : model),
     }),
     wasmModule: wasm,
-  }).catch((err) => {
-    loading = null; // 다음 요청에서 다시 시도
-    throw err;
   });
-  return loading;
 }
 
 function maxChars(env: Env): number {

@@ -89,6 +89,29 @@ try {
   assert.equal(balanced.status, hasModel ? 200 : 503);
   if (hasModel) assert(!seen.at(-1).raw.includes(NAME), 'balanced: 이름이 가려지지 않음');
 
+  // 2-1) 긴 글을 검사하는 동안에도 다른 요청이 멈추지 않는다 (모델은 워커 스레드에서 돈다)
+  if (hasModel) {
+    const long = Array.from({ length: 200 }, (_, i) => `고객 문의 ${i}번 배송 일정을 확인해 주세요.`).join(' ');
+    let done = false;
+    const start = performance.now();
+    const slow = ask('/v1/chat/completions', issue('--mode', 'balanced'), { messages: [{ role: 'user', content: long }] }).then(async (r) => {
+      await r.text();
+      done = true;
+      return { status: r.status, ms: performance.now() - start };
+    });
+    let worst = 0;
+    while (!done) {
+      const t = performance.now();
+      await (await fetch(`${base}/health`)).text();
+      worst = Math.max(worst, performance.now() - t);
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    const { status, ms } = await slow;
+    assert.equal(status, 200);
+    console.log(`긴 글 ${long.length}자 검사 ${ms.toFixed(0)}ms, 그동안 다른 요청 최대 ${worst.toFixed(0)}ms`);
+    assert(worst < ms / 2, '긴 글을 검사하는 동안 다른 요청이 멈춤');
+  }
+
   // 3) 폐기한 키는 다시 시작하지 않아도 바로 거부된다
   const key = issue();
   const stream = { stream: true, messages: [{ role: 'user', content: '안녕' }] };
@@ -110,7 +133,7 @@ try {
   // 5) 감사 로그와 서버 로그에 원문도 키도 없다
   const audit = readFileSync(join(dir, 'audit.jsonl'), 'utf8');
   const rows = audit.trim().split('\n').map((l) => JSON.parse(l));
-  assert.equal(rows.length, 6);
+  assert.equal(rows.length, hasModel ? 7 : 6);
   assert.equal(rows.at(-1).tokens_out, 4);
   for (const secret of [RRN, NAME, key, 'real-']) assert(!(audit + logs).includes(secret), `기록에 남음: ${secret}`);
   console.log(`설치형 점검 통과 (이름·주소 모델: ${hasModel ? '있음' : '없음'})`);
