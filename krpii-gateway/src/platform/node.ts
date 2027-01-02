@@ -76,6 +76,8 @@ export function secretFileKeys(dir: string): UpstreamKeys & { available: Upstrea
   const keys = new Map<Upstream, string>();
   for (const upstream of ['openai', 'anthropic', 'gemini'] as const) {
     const value = readSecret(dir, `${upstream}_api_key`);
+    // 키가 아닌 것이 들어가면 요청마다 원인 모를 500이나 401이 된다. 시작할 때 알린다 (값은 쓰지 않는다)
+    if (value && /[^!-~]/.test(value)) throw new Error(`secret file ${upstream}_api_key is not an API key (contains spaces or other invalid characters)`);
     if (value) keys.set(upstream, value);
   }
   return {

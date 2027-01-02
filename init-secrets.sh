@@ -16,9 +16,15 @@ for name in openai anthropic gemini; do
   file="$dir/${name}_api_key"
   if [ ! -s "$file" ]; then
     key=''
-    if [ -t 0 ]; then
+    while [ -t 0 ]; do
       read -rsp "$name API 키 (없으면 Enter): " key && echo
-    fi
+      # 터미널이 붙여넣기 앞뒤에 붙이는 표시를 뗀다
+      key=${key//$'\e[200~'/}; key=${key//$'\e[201~'/}
+      # 명령어 여러 줄을 한꺼번에 붙여넣으면 다음 명령이 키로 들어온다
+      if ! printf '%s' "$key" | LC_ALL=C grep -q '[^!-~]'; then break; fi
+      echo "API 키에 쓸 수 없는 글자(공백, 한글 등)가 있습니다. 키만 다시 붙여넣어 주세요." >&2
+      key=''
+    done
     printf '%s' "$key" > "$file"
   fi
 done

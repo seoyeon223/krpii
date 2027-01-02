@@ -82,6 +82,11 @@ describe('실제 LLM 키 (시크릿 파일)', () => {
     expect(sent).toEqual(['Bearer sk-openai']);
     expect(errors.mock.calls.flat().join()).toContain('gemini_api_key');
   });
+
+  it.each(['FOO=bar node x.mjs', '\u001b[200~sk-abc', '키입니다'])('키가 아닌 시크릿이면 시작하지 않고 값을 드러내지 않는다: %j', (value) => {
+    writeFileSync(join(dir, 'openai_api_key'), value);
+    expect(() => secretFileKeys(dir)).toThrow(/^secret file openai_api_key is not an API key \(contains spaces or other invalid characters\)$/);
+  });
 });
 
 describe('설치형에서 지원하지 않는 기능', () => {

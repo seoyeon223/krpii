@@ -59,7 +59,10 @@ async function ask(provider, key, prompt, stream) {
   });
   const raw = await res.text();
   // 오류 본문은 제공자가 쓴 것이다. 키 일부가 들어 있을 수 있어 종류만 보여준다
-  if (res.status !== 200) throw new Error(`응답 ${res.status} (${raw.match(/"(?:type|code)":\s*"([\w.-]+)"/g)?.join(', ') ?? '내용 없음'})`);
+  if (res.status !== 200) {
+    const hint = { 401: '키가 잘못됐거나 폐기됨', 404: '모델 이름을 확인', 429: '사용량이나 잔액 한도', 503: '제공자가 붐빔, 잠시 뒤 다시', 529: '제공자가 붐빔, 잠시 뒤 다시' }[res.status];
+    throw new Error(`응답 ${res.status}${hint ? ` ${hint}` : ''} (${raw.match(/"(?:type|code|status)":\s*"([\w.-]+)"/g)?.join(', ') ?? '내용 없음'})`);
+  }
   const json = stream ? null : JSON.parse(raw);
   return { text: stream ? streamText(raw) : (json.choices?.[0]?.message?.content ?? json.content?.map((b) => b.text ?? '').join('')), ms: Math.round(performance.now() - t),
     downgraded: res.headers.get('x-krpii-downgraded') !== null, sent: JSON.parse(readFileSync(sentFile, 'utf8').trim().split('\n').at(-1)) };

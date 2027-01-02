@@ -101,7 +101,7 @@ On K-PII-Bench the built-in model fully masks 77% of names and only **50% of add
 - **Policy changes and key revocations are not instant.** They usually take about 10 seconds, or up to five minutes if the admin service is down.
 - **Streaming is turned off** for requests that contain masked data. The answer arrives in one piece.
 - **One gateway instance is assumed.** With several, each counts the per-minute request limit separately. The Docker version has no daily spending limit.
-- **Real LLM calls are not verified yet.** All tests use a mock. Run `node krpii-gateway/scripts/check-real-llm.mjs` to check with your own keys (see the top of that file).
+- **Only Gemini and Anthropic have been checked with real calls** (`gemini-3.5-flash-lite` and `claude-haiku-5-5`, 2 January 2027). Fake personal data was masked on the way out and restored in the answer, with and without streaming. OpenAI has been tested only against a mock. Run `node krpii-gateway/scripts/check-real-llm.mjs` to check with your own keys (see the top of that file).
 
 [SECURITY.md](./SECURITY.md) (Korean) lists every problem found so far, including the ones from attacking a running install, and the risks that remain.
 

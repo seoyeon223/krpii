@@ -224,7 +224,7 @@ Cloudflare 배포, 가상키 발급, 이름·주소 탐지(내장 모델 또는 
 
 ```bash
 cd krpii-detect  && cargo test           # 42 unit + 10 속성(proptest) + 2 doctest
-cd krpii-gateway && npm test             # 285 + 6 속성(fast-check)
+cd krpii-gateway && npm test             # 288 + 6 속성(fast-check)
 cd krpii-ner     && pytest tests/        # 13
 cd krpii-admin   && uv run pytest        # 439 (PostgreSQL 필요, krpii-admin/README.md)
                     uv run pytest integration   # 9. 두 서비스를 띄워 연동, 화면, 공격 시도
@@ -246,7 +246,7 @@ cd krpii-detect/fuzz && cargo +nightly fuzz run mask_roundtrip seeds   # 퍼징 
 - **스트리밍**: PII가 있으면 비스트리밍으로 받아 한 번에 돌려줍니다.
 - **입력 형식**: 본문의 모든 텍스트(도구 결과·도구 인자 포함)를 검사하지만, 이미지·PDF·오디오·thinking 블록은 검사하지 않습니다. 이런 부분이 있으면 응답 헤더 `X-KrPII-Unscanned`로 알립니다. JSON 키 이름과 도구 호출 ID·도구 이름에 든 값은 검사하지 않고, 헤더로도 알리지 않습니다.
 - **게이트웨이는 한 대 기준**: 여러 대를 띄우면 분당 요청 제한을 대마다 따로 셉니다.
-- **미검증**: 실제 OpenAI/Anthropic/Gemini 호출은 아직 목 서버로만 테스트했습니다. `node krpii-gateway/scripts/check-real-llm.mjs`로 직접 확인할 수 있습니다.
+- **실제 LLM 확인 범위**: Gemini(`gemini-3.5-flash-lite`)와 Anthropic(`claude-haiku-5-5`)만 실제 호출로 확인했습니다(2027-01-02). 일반 응답과 스트리밍에서 가짜 개인정보가 가려져 나가고 답변에서 복원됐습니다. OpenAI는 목 서버로만 테스트했습니다. 자기 키로 확인하려면 `node krpii-gateway/scripts/check-real-llm.mjs`를 실행하세요.
 
 ## 로드맵
 
