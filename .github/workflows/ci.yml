@@ -109,6 +109,32 @@ jobs:
           node benchmark/run_ner_local.mjs
           git diff --exit-code benchmark/data/dataset.jsonl benchmark/results/preds_stage1.jsonl benchmark/results/preds_stage1_ner_local.jsonl
 
+  # ─── 관리자 서비스: 실제 PostgreSQL에서 마이그레이션과 계정 권한 확인 ───
+  admin:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: krpii-admin
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: ci
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - run: pip install uv==0.13.15
+      - run: uv sync --locked
+      - run: uv run pytest -v
+        env:
+          KRPII_TEST_DATABASE_URL: postgresql://postgres:ci@localhost:5432/postgres
+
   # ─── NER 서버 (모델 없이 도는 순수 로직 테스트) ───
   ner:
     runs-on: ubuntu-latest

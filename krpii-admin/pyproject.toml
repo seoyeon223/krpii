@@ -1,0 +1,20 @@
+[project]
+name = "krpii-admin"
+version = "0.1.0"
+description = "Admin service for self-hosted KrPII Gateway (database schema)"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20",
+    "psycopg[binary]>=3.3",
+    "sqlalchemy>=2.1",
+]
+
+[dependency-groups]
+dev = ["pytest>=9"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

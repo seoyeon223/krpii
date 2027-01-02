@@ -15,6 +15,12 @@ updates:
     groups:
       npm-minor: { update-types: [minor, patch] }
 
+  - package-ecosystem: uv
+    directory: /krpii-admin
+    schedule: { interval: weekly }
+    groups:
+      admin-minor: { update-types: [minor, patch] }
+
   # 액션 SHA 고정을 최신으로 유지 (SHA와 버전 주석을 함께 갱신)
   - package-ecosystem: github-actions
     directory: /
