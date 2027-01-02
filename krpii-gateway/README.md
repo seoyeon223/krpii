@@ -1,6 +1,6 @@
 # krpii-gateway
 
-OpenAI/Anthropic/Gemini API 앞단에서 한국 PII를 마스킹하는 Cloudflare Workers 프록시 (Hono).
+OpenAI/Anthropic/Gemini API 앞단에서 한국 PII를 마스킹하는 프록시 (Hono). Cloudflare Workers나 [내 서버(Node)](../SETUP.md#내-서버에서-실행-node)에서 실행한다.
 탐지는 [`krpii-detect`](../krpii-detect)(Rust)를 WASM으로 빌드해서 한다.
 
 ## 사용 (클라이언트 입장)
@@ -70,6 +70,10 @@ node scripts/demo.mjs
 |---|---|
 | `src/index.ts` | Worker 진입점. `.wasm`을 import해서 Stage 1에 등록 |
 | `src/index.builtin-ner.ts` | 이름·주소 모델을 내장한 진입점 (`dev:ner`, `deploy:ner`) |
+| `src/index.node.ts` | Node 진입점 (`build:node`, `start:node`) |
+| `src/platform/cloudflare.ts` | 저장소 인터페이스의 Cloudflare 구현 (KV, D1, Durable Object) |
+| `src/platform/node.ts` | 저장소 인터페이스의 Node 구현 (파일, 메모리) |
+| `src/types/index.ts` | `Env`: 앱이 쓰는 저장소 인터페이스 |
 | `src/app.ts` | Hono 라우팅 (테스트가 직접 import) |
 | `src/lib/stage1.ts` | WASM 호출. 미초기화 시 예외 (fail-closed) |
 | `src/lib/detection.ts` | 모드별 파이프라인, NER 호출, 병합 |
@@ -86,6 +90,8 @@ node scripts/demo.mjs
 | `tests/tool-scan.test.ts` | 도구 호출 경로(tool_result, 도구 인자) 검사 |
 | `tests/properties.test.ts` | 속성 테스트 (fast-check) |
 | `tests/gemini.test.ts` | Gemini 업스트림 (주소·키, 마스킹, 사고 토큰 비용) |
+| `tests/node-platform.test.ts` | Node 구현, 끊긴 스트림의 감사 기록 |
+| `scripts/smoke-node.mjs` | 빌드한 Node 서버를 띄워 끝까지 점검 (CI) |
 | `tests/hardening.test.ts` | 데모 rate limit, Anthropic 스트림 형식, 일일 예산 |
 
 ## 라이선스

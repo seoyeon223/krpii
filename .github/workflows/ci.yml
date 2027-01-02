@@ -95,6 +95,9 @@ jobs:
       - run: npm run build:ner
       - run: npm run typecheck
       - run: npm test
+      # 설치형: 빌드한 Node 서버를 띄워 목 LLM으로 요청을 끝까지 보낸다
+      - run: npm run build:node
+      - run: node scripts/smoke-node.mjs
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'

@@ -48,6 +48,8 @@ KrPII Gateway의 보안 모델, 위협 모델, 직접 점검한 결과를 정리
 | 감사 로그 | D1 `audit_events` | 평문 (PII 없음: 타입·개수·신뢰도·상태·지연·데이터센터) | **자동 삭제 없음.** 보관 기간은 운영자가 정해야 함 (예: Cron Trigger로 90일 초과분 삭제) |
 | 콘솔 로그 | Workers Logs (켠 경우) | 요청 메서드·경로, 에러 메시지 | 본문·PII는 로그에 쓰지 않음 |
 
+설치형(Node)은 저장 위치가 다르다: 실제 LLM 키는 시크릿 파일(평문, 파일 권한으로 보호), 가상키 메타데이터는 `data/keys.json`, 감사 로그는 `data/audit.jsonl`. 감사 로그 파일은 서버 계정이 고칠 수 있으므로 아직 수정 방지가 되지 않는다.
+
 근거: [`krpii-gateway/src/lib/masking.ts`](./krpii-gateway/src/lib/masking.ts), [`tests/isolation.test.ts`](./krpii-gateway/tests/isolation.test.ts)의 "매핑 수명" 테스트 (요청 후 KV에 새 키가 생기지 않음을 확인).
 
 ### 봉투 암호화 (실제 LLM 키에만 사용)
@@ -349,14 +351,17 @@ CI 보안 스캔을 붙이기 전에 로컬에서 먼저 돌려 본 결과다 (2
 
 ---
 
-## 점검 8: 가상키 원본 저장 · `model` 필드
+## 점검 8: 가상키 원본 저장 · `model` 필드 · 기록
 
 | 문제 | 이전 | 수정 |
 |---|---|---|
 | 가상키 원본 저장 | KV 이름이 `vkey:<원본 키>`이고 키 ID도 원본과 같아, KV나 감사 로그를 읽을 수 있으면 그 키로 요청할 수 있었다 | KV는 SHA-256 해시로 조회, ID는 무관한 무작위 값 `vk_...` (`lib/vkey.ts`). 예전 형식의 키는 401 |
 | `model` 필드 | 마스킹에서 제외되는데 형식 확인이 없어, 여기에 넣은 PII가 업스트림과 감사 로그에 그대로 갔다 | 모델 이름 형식이 아니거나 Stage 1이 PII를 찾으면 400 `invalid_model`. 업스트림 호출 없음, 값은 응답과 감사 로그에 남기지 않음 (`lib/guards.ts`) |
 
-재현 테스트: `tests/create-vkey.test.ts`, `tests/model-field.test.ts`.
+| 끊긴 스트림의 감사 기록 | 클라이언트가 끊거나 업스트림이 도중에 실패하면 감사 로그가 남지 않고 예산도 정산되지 않았다 | 어떤 식으로 끝나도 한 번 기록한다. 토큰 수를 모르므로 예산은 예약액 전체로 정산 (`lib/sse.ts`) |
+| 쿼리 문자열 로그 | 요청 로그에 URL의 쿼리까지 출력됐다 | 경로만 출력 (`app.ts`) |
+
+재현 테스트: `tests/create-vkey.test.ts`, `tests/model-field.test.ts`, `tests/node-platform.test.ts`.
 
 **남는 위험:** 영문 이름처럼 모델 이름과 모양이 같은 값(`hong-gildong`)은 `model`에서 구분하지 못한다. 허용할 모델 목록을 두어야 막을 수 있다.
 

@@ -1,6 +1,6 @@
 /**
  * 감사 로그 기록.
- * ⚠️ 절대 PII 원본 값을 D1에 저장하지 않는다.
+ * ⚠️ 절대 PII 원본 값을 저장하지 않는다.
  */
 
 import type { AuditEvent, Env, PiiMatch, PiiSummaryEntry, RequestContext, Upstream } from '../types';
@@ -68,28 +68,5 @@ export async function logAuditEvent(
     region: ctx.colo,
   };
 
-  await env.AUDIT_DB.prepare(
-    `INSERT INTO audit_events
-       (id, user_id, virtual_key_id, request_id, ts, upstream, model, pii_summary,
-        tokens_in, tokens_out, cost_microcents, status, blocked_reason, latency_ms, region)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  )
-    .bind(
-      event.id,
-      event.user_id,
-      event.virtual_key_id,
-      event.request_id,
-      event.ts,
-      event.upstream,
-      event.model,
-      JSON.stringify(event.pii_summary),
-      event.tokens_in,
-      event.tokens_out,
-      event.cost_microcents,
-      event.status,
-      event.blocked_reason,
-      event.latency_ms,
-      event.region,
-    )
-    .run();
+  await env.audit.write(event);
 }

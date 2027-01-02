@@ -2,22 +2,13 @@
  * KrPII Gateway 전역 타입 정의.
  */
 
-export interface Env {
-  // KV — 가상키 메타데이터 + 봉투 암호화된 실제 LLM 키.
-  // PII 토큰 매핑은 저장하지 않는다 (요청 메모리에만 존재, lib/masking.ts 참고)
-  KEYS_KV: KVNamespace;
-  // D1
-  AUDIT_DB: D1Database;
-  // Rate limit — 가상키 단위
-  RATE_LIMITER: RateLimit;
-  // Rate limit — 공개 데모(/demo/detect), 클라이언트 IP 단위
-  DEMO_RATE_LIMITER: RateLimit;
-  // Durable Object — 가상키별 일일 예산 카운터 (lib/budget-counter.ts).
-  // 예산이 있는 키는 이 바인딩이 없으면 요청을 거부한다 (fail-closed)
-  BUDGET?: DurableObjectNamespace;
-  // vars
+import type { BudgetOp } from '../lib/budget-counter';
+
+/** 문자열 설정. Cloudflare는 wrangler.toml [vars]와 시크릿, Node는 환경 변수와 시크릿 파일에서 온다 */
+export interface Config {
   KRPII_VERSION: string;
   NER_SERVICE_URL?: string;
+  NER_API_KEY?: string;
   /** 내장 이름·주소 모델이 요청 하나에서 검사할 최대 글자 수 (기본 30000, lib/ner-local.ts) */
   KRPII_NER_MAX_CHARS?: string;
   /** 'off'면 내장 모델 결과를 재사용하지 않고 매 요청 전부 다시 검사한다 (lib/ner-cache.ts) */
@@ -26,13 +17,45 @@ export interface Env {
   KRPII_PRICING?: string;
   /** 요청에 최대 출력 토큰이 없을 때 예산 예약에 쓰는 값 (기본 4096) */
   KRPII_DEFAULT_MAX_OUTPUT_TOKENS?: string;
-  // secrets
-  KRPII_MASTER_KEY: string;
-  NER_API_KEY: string;
 }
 
-export interface RateLimit {
+/** 가상키 조회. name은 원본 키가 아니라 해시다 (lib/vkey.ts) */
+export interface KeyStore {
+  find(name: string): Promise<VirtualKey | null>;
+}
+
+/** 이 가상키로 부를 실제 LLM 키. 없으면 예외 */
+export interface UpstreamKeys {
+  get(vk: VirtualKey): Promise<string>;
+}
+
+export interface AuditSink {
+  write(event: AuditEvent): Promise<void>;
+}
+
+/** 가상키별 예산 카운터. 같은 키의 작업은 하나씩 순서대로 처리해야 한다 (lib/budget-counter.ts) */
+export interface BudgetStore {
+  apply(vkeyId: string, op: BudgetOp): Promise<unknown>;
+}
+
+export interface RateLimiter {
   limit(options: { key: string }): Promise<{ success: boolean }>;
+}
+
+/**
+ * 앱이 쓰는 실행 환경. 저장소는 인터페이스로만 접근한다.
+ * 구현: platform/cloudflare.ts (Workers), platform/node.ts (설치형)
+ * PII 토큰 매핑은 어디에도 저장하지 않으므로 여기 없다 (요청 메모리에만 존재, lib/masking.ts)
+ */
+export interface Env extends Config {
+  keys: KeyStore;
+  upstreamKeys: UpstreamKeys;
+  audit: AuditSink;
+  rateLimiter: RateLimiter;
+  /** 공개 데모용, 클라이언트 IP 단위. 없으면 /demo 경로를 404로 닫는다 */
+  demoRateLimiter?: RateLimiter;
+  /** 없으면 예산이 있는 키의 요청을 거부한다 (fail-closed) */
+  budget?: BudgetStore;
 }
 
 /** Stage 1/2/3 통합 PII 매치 */
@@ -64,7 +87,8 @@ export interface VirtualKey {
   id: string;
   user_id: string;
   upstream: Upstream;
-  encrypted_real_key: string;   // 봉투 암호화된 진짜 키
+  /** 봉투 암호화된 진짜 키. 설치형은 시크릿 파일을 쓰므로 없다 */
+  encrypted_real_key?: string;
   detection_mode: 'fast' | 'balanced' | 'thorough';
   block_on_pii: boolean;
   /**

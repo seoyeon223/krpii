@@ -4,6 +4,7 @@
 |---|---|---|
 | [1. 로컬 실행](#1-로컬-실행) | WASM 빌드, 테스트, 로컬 Workers 런타임 | 15분 |
 | [2. Cloudflare 배포 + 실제 LLM 호출](#2-cloudflare-배포--실제-llm-호출) | KV/D1, 시크릿, 가상키 발급 | 30분 |
+| [내 서버에서 실행 (Node)](#내-서버에서-실행-node) | Cloudflare 없이 실행. 2번 대신 | 10분 |
 | [3. 이름·주소 탐지 (선택)](#3-이름주소-탐지-선택) | 인명·주소 마스킹 (`balanced` 모드) | 5분 (내장 모델) / 30분+ (NER 서버) |
 
 ---
@@ -128,6 +129,40 @@ Gemini 가상키도 주소와 형식이 같고 `model`만 Gemini 모델 이름(�
 - 예산이 있는 키는 최대 출력 토큰이 없는 요청에 4096을 넣습니다. Gemini 모델은 사고(thinking)에도 이 토큰을 쓰므로 답변이 잘리면 요청의 `max_completion_tokens`나 `KRPII_DEFAULT_MAX_OUTPUT_TOKENS`를 올리세요.
 
 Anthropic 가상키는 `base_url=https://krpii-gateway.<your-subdomain>.workers.dev`, `POST /v1/messages`로 호출합니다.
+
+---
+
+## 내 서버에서 실행 (Node)
+
+Cloudflare 계정 없이 Node 22.12 이상에서 실행합니다. 1번의 `npm ci`와 `npm run build:wasm`까지 마친 뒤:
+
+```bash
+cd krpii-gateway
+npm run build:ner      # 선택: 이름·주소 탐지(balanced). 없으면 fast만 됩니다
+npm run build:node     # → dist/server.js
+
+# 실제 LLM 키: 제공자마다 파일 하나 (openai_api_key, anthropic_api_key, gemini_api_key)
+mkdir -p secrets && chmod 700 secrets
+(umask 077; read -rs KEY; printf '%s' "$KEY" > secrets/openai_api_key)   # 키를 붙여넣고 Enter
+
+# 가상키 발급: data/keys.json에 등록하고 kp_... 를 한 번만 출력
+node scripts/create-vkey.mjs --keys-file data/keys.json --upstream openai --user me --mode fast
+
+KRPII_SECRETS_DIR=secrets npm run start:node    # http://127.0.0.1:8787
+```
+
+| 환경 변수 | 기본값 | 설명 |
+|---|---|---|
+| `HOST`, `PORT` | `127.0.0.1`, `8787` | 다른 컴퓨터에서 접속하려면 `HOST=0.0.0.0`. TLS는 앞단 프록시에서 처리하세요 |
+| `KRPII_DATA_DIR` | `data` | `keys.json`(가상키 해시), `audit.jsonl`(감사 로그) |
+| `KRPII_SECRETS_DIR` | `/run/secrets` | 실제 LLM 키 파일. 바꾸면 다시 시작해야 합니다. NER 서버를 쓰면 `ner_api_key`도 여기에 |
+| `KRPII_RATE_LIMIT_PER_MINUTE` | `60` | 가상키당 분당 요청 수 (프로세스마다 따로 셈) |
+
+`NER_SERVICE_URL`, `KRPII_NER_MAX_CHARS`, `KRPII_NER_CACHE`도 Cloudflare와 같은 뜻으로 씁니다.
+
+- **폐기**: `data/keys.json`에서 해당 키의 `status`를 `revoked`로 바꾸면 다음 요청부터 거부됩니다.
+- **지원하지 않는 것**: 일일 예산(예산이 있는 키는 503), 데모 경로(`/demo`는 404).
+- **점검**: `node scripts/smoke-node.mjs`는 실제 LLM 없이 마스킹부터 감사 로그까지 확인합니다.
 
 ---
 

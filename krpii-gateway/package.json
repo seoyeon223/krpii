@@ -1,7 +1,7 @@
 {
   "name": "krpii-gateway",
   "version": "0.2.0",
-  "description": "Korean PII masking proxy for OpenAI/Anthropic APIs (Cloudflare Workers)",
+  "description": "Korean PII masking proxy for OpenAI/Anthropic/Gemini APIs (Cloudflare Workers, Node)",
   "main": "src/index.ts",
   "type": "module",
   "scripts": {
@@ -11,11 +11,14 @@
     "dev:ner": "npm run build:ner && wrangler dev src/index.builtin-ner.ts",
     "deploy": "wrangler deploy",
     "deploy:ner": "npm run build:ner && wrangler deploy src/index.builtin-ner.ts",
+    "build:node": "vite build --config vite.node.config.ts",
+    "start:node": "node dist/server.js",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@hono/node-server": "^2.2.0",
     "hono": "^4.13.27"
   },
   "devDependencies": {

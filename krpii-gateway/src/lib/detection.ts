@@ -92,7 +92,7 @@ async function detectStage2NER(text: string, env: Env): Promise<PiiMatch[]> {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-API-Key': env.NER_API_KEY,
+        'X-API-Key': env.NER_API_KEY ?? '',
       },
       body: JSON.stringify({ text }),
       signal: controller.signal,

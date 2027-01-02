@@ -25,7 +25,8 @@ import { echoRouter } from './handlers/echo';
 
 const app = new Hono<{ Bindings: Env }>();
 
-app.use('*', logger());
+// 쿼리 문자열은 로그에 남기지 않는다 (개인정보가 들어올 수 있다)
+app.use('*', logger((line) => console.log(line.replace(/\?\S*/, ''))));
 app.use(
   '*',
   cors({

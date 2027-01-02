@@ -91,3 +91,6 @@ private/
 
 # 내장 NER 모델 (npm run build:ner 산출물)
 krpii-gateway/src/ner-model/
+
+# 설치형 게이트웨이의 가상키·감사 로그 (KRPII_DATA_DIR 기본값)
+krpii-gateway/data/

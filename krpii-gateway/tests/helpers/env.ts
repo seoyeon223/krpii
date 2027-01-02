@@ -2,6 +2,7 @@
 import { BudgetCounter } from '../../src/lib/budget-counter';
 import { encryptEnvelope } from '../../src/lib/crypto';
 import { virtualKeyKvName } from '../../src/lib/vkey';
+import { cloudflareEnv, type CloudflareBindings } from '../../src/platform/cloudflare';
 import type { Env, Upstream, VirtualKey } from '../../src/types';
 
 function b64(bytes: Uint8Array): string {
@@ -68,6 +69,9 @@ export class MemoryBudgetNamespace {
   }
 }
 
+/** 바인딩과 앱 환경을 함께 둔다. 바인딩을 바꾸면 앱에도 반영된다 (구현이 호출할 때 읽는다) */
+export type TestEnv = Env & CloudflareBindings;
+
 /** 테스트용 가상키(kp_x)의 ID(vk_x). 실제 발급에서는 서로 무관한 무작위 값이다 */
 export const vkeyId = (key: string) => key.replace(/^kp_/, 'vk_');
 
@@ -82,7 +86,7 @@ export async function makeEnv(
     budgetBinding?: boolean;
     demoLimiter?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   } = {},
-): Promise<Env> {
+): Promise<TestEnv> {
   const master = b64(crypto.getRandomValues(new Uint8Array(32)));
   const keys = new MemoryKV();
   const tenants: Array<[string, string, Upstream]> = [
@@ -107,7 +111,7 @@ export async function makeEnv(
   const noopDb = {
     prepare: () => ({ bind: () => ({ run: async () => ({}) }) }),
   };
-  return {
+  const bindings: CloudflareBindings = {
     KEYS_KV: keys as unknown as KVNamespace,
     AUDIT_DB: noopDb as unknown as D1Database,
     RATE_LIMITER: { limit: async () => ({ success: true }) },
@@ -115,9 +119,9 @@ export async function makeEnv(
     ...(opts.budgetBinding === false ? {} : { BUDGET: new MemoryBudgetNamespace() as unknown as DurableObjectNamespace }),
     KRPII_VERSION: 'test',
     NER_SERVICE_URL: 'http://ner.invalid',
-    DEFAULT_DETECTION_MODE: 'fast',
     KRPII_MASTER_KEY: master,
     NER_API_KEY: 'x',
-  } as Env;
+  };
+  return Object.assign(bindings, cloudflareEnv(bindings));
 }
 
