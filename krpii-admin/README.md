@@ -1,6 +1,6 @@
 # krpii-admin
 
-설치형 KrPII Gateway의 관리자 서비스. 지금은 로그인, 역할, 팀·사용자 API까지 있다. 정책과 가상키 API, 화면은 아직 없고 게이트웨이와도 연결되지 않았다.
+설치형 KrPII Gateway의 관리자 서비스. 로그인, 역할, 팀·사용자·정책·가상키 API가 있고 게이트웨이가 정책을 받아 간다. 요청 기록 수집과 화면은 아직 없다 (그래서 키의 `last_used_at`은 비어 있다).
 
 ## 준비
 
@@ -32,6 +32,15 @@ uv run python -m app.create_admin admin@example.com     # 첫 관리자. 비밀�
 KRPII_COOKIE_SECURE=false uv run uvicorn --factory app.main:create_app --port 8000
 ```
 
+게이트웨이용 내부 API는 **다른 포트에 따로** 띄운다. 외부에 열지 않는다.
+
+```bash
+(umask 077; openssl rand -hex 32 > secrets/internal_service_key)   # 게이트웨이에도 같은 파일을 준다
+uv run uvicorn --factory app.internal:create_app --port 8001
+```
+
+게이트웨이 쪽 설정은 [SETUP.md](../SETUP.md#관리자-서비스와-연결).
+
 | 환경 변수 | 기본값 | 설명 |
 |---|---|---|
 | `KRPII_DATABASE_URL` | `postgresql://krpii_app@127.0.0.1/krpii` | `krpii_app` 계정. 기록을 고칠 수 있는 계정이면 시작하지 않는다 |
@@ -47,6 +56,9 @@ KRPII_COOKIE_SECURE=false uv run uvicorn --factory app.main:create_app --port 80
 |---|---|---|---|
 | `GET /api/teams`, `/api/teams/{id}`, `/api/users` | 전체 | 자기 팀 | 전체 |
 | `POST /api/teams`, `PATCH /api/teams/{id}` | O | 403 | 403 |
+| `GET /api/teams/{id}/policies`, `/keys` | 전체 | 자기 팀 | 전체 |
+| `PUT /api/teams/{id}/policies/{유형}` | O | 자기 팀 | 403 |
+| `POST /api/teams/{id}/keys`, `/keys/{키}/revoke` | O | 자기 팀 | 403 |
 | `POST /api/users`, `PATCH /api/users/{id}` | O | 403 | 403 |
 | `POST /api/auth/login`, `logout`, `password`, `GET /api/auth/me` | O | O | O |
 
@@ -56,6 +68,14 @@ KRPII_COOKIE_SECURE=false uv run uvicorn --factory app.main:create_app --port 80
 - 시도 제한(15분): 이메일과 IP 조합 5회, IP 30회, 이메일 50회.
 - 모든 변경과 로그인은 `admin_logs`에 같은 트랜잭션으로 남는다.
 - 마지막 관리자는 막거나 역할을 바꿀 수 없다.
+
+## 정책
+
+- `block`: 그 유형이 하나라도 있으면 요청 전체를 막는다. `mask`: 그 값을 가린다(기본값). `allow`: 그 값만 그대로 보낸다.
+- 같은 자리를 두 유형이 가리키면 강한 쪽(`block` > `mask` > `allow`)을 따른다.
+- `needs_balanced`가 `true`인 유형(이름, 주소 등)은 탐지 모드가 `balanced`인 키에서만 적용된다. `fast` 키는 이 유형을 **찾지 못하므로 `block`이어도 그대로 나간다.**
+- 정책은 탐지기가 정한 유형을 따른다. 탐지기가 놓치거나 다른 유형으로 본 값에는 그 정책이 적용되지 않는다.
+- 변경과 키 폐기는 게이트웨이에 약 10초(최대 30초) 안에 반영된다. 5분 넘게 끊기면 게이트웨이가 모든 요청을 막는다.
 
 API를 추가하면 `tests/test_api.py`의 역할 표에도 넣어야 한다. 빠뜨리면 테스트가 실패한다.
 
@@ -90,5 +110,7 @@ API를 추가하면 `tests/test_api.py`의 역할 표에도 넣어야 한다. �
 ```bash
 KRPII_TEST_DATABASE_URL=postgresql://postgres:dev@127.0.0.1/postgres uv run pytest
 ```
+
+게이트웨이와 함께 띄우는 연동 테스트는 `krpii-gateway`에서 `npm run build:wasm && npm run build:node`를 한 뒤 `uv run pytest integration`.
 
 테스트 뒤에 로컬 DB를 계속 쓰려면 `setup_db.py`를 다시 실행해 비밀번호를 맞춘다.

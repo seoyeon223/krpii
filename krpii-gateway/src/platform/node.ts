@@ -1,14 +1,15 @@
 /**
  * Node(설치형) 구현.
  *
- *   가상키       JSON 파일 ({ "vkey:<SHA-256>": VirtualKey }). 요청마다 다시 읽어 폐기가 바로 반영된다
+ *   가상키·정책  KRPII_ADMIN_URL이 있으면 관리자 서비스 (node-admin-client.ts). 없으면 아래 파일
+ *                JSON 파일 ({ "vkey:<SHA-256>": VirtualKey }). 요청마다 다시 읽어 폐기가 바로 반영된다
  *   감사 로그    JSON Lines 파일 (한 줄에 AuditEvent 하나)
  *   실제 LLM 키  시크릿 디렉터리의 파일. 제공자마다 하나 (Docker 시크릿)
  *   rate limit   프로세스 메모리. 게이트웨이를 여러 개 띄우면 프로세스마다 따로 센다
  *   일일 예산    지원하지 않음. 예산이 있는 키는 503 (lib/guards.ts)
  *   데모 경로    두지 않음. 데모 키가 공개돼 있어서 사내 서버에는 맞지 않는다
  *
- * 가상키와 감사 로그 파일은 관리자 서비스(내부 API)가 생기면 그쪽 구현으로 바꾼다.
+ * 감사 로그는 아직 관리자 서비스로 보내지 않는다.
  */
 
 import { appendFile, mkdir, readFile } from 'node:fs/promises';
@@ -63,7 +64,7 @@ export function memoryRateLimiter(limit: number, periodMs = 60_000, now: () => n
   };
 }
 
-function readSecret(dir: string, name: string): string | undefined {
+export function readSecret(dir: string, name: string): string | undefined {
   try {
     return readFileSync(join(dir, name), 'utf8').trim() || undefined;
   } catch (err) {
@@ -98,6 +99,7 @@ export interface NodeSettings {
   rateLimitPerMinute: number;
   /** 이름·주소 모델을 돌릴 스레드 수 */
   nerThreads: number;
+  admin: { url: string; pollMs: number; maxStaleMs: number } | null;
 }
 
 function positiveInt(name: string, raw: string | undefined, fallback: number, max = Number.MAX_SAFE_INTEGER): number {
@@ -118,10 +120,19 @@ export function readSettings(vars: NodeJS.ProcessEnv): NodeSettings {
     rateLimitPerMinute: positiveInt('KRPII_RATE_LIMIT_PER_MINUTE', vars.KRPII_RATE_LIMIT_PER_MINUTE, 60),
     // 코어 하나는 요청 처리에 남긴다
     nerThreads: positiveInt('KRPII_NER_THREADS', vars.KRPII_NER_THREADS, Math.min(4, Math.max(1, availableParallelism() - 1)), 64),
+    admin: vars.KRPII_ADMIN_URL
+      ? {
+          url: vars.KRPII_ADMIN_URL.replace(/\/+$/, ''),
+          // 정책 변경은 30초 안에 반영돼야 한다 (주기 + 응답 제한 5초)
+          pollMs: 1000 * positiveInt('KRPII_POLICY_POLL_SECONDS', vars.KRPII_POLICY_POLL_SECONDS, 10, 20),
+          // 줄일 수만 있다
+          maxStaleMs: 1000 * positiveInt('KRPII_POLICY_MAX_STALE_SECONDS', vars.KRPII_POLICY_MAX_STALE_SECONDS, 300, 300),
+        }
+      : null,
   };
 }
 
-export function nodeEnv(vars: NodeJS.ProcessEnv, s: NodeSettings, upstreamKeys: UpstreamKeys): Env {
+export function nodeEnv(vars: NodeJS.ProcessEnv, s: NodeSettings, upstreamKeys: UpstreamKeys, keys: KeyStore): Env {
   return {
     KRPII_VERSION: vars.KRPII_VERSION || 'dev',
     NER_SERVICE_URL: vars.NER_SERVICE_URL || undefined,
@@ -130,7 +141,7 @@ export function nodeEnv(vars: NodeJS.ProcessEnv, s: NodeSettings, upstreamKeys: 
     KRPII_NER_CACHE: vars.KRPII_NER_CACHE,
     KRPII_PRICING: vars.KRPII_PRICING,
     KRPII_DEFAULT_MAX_OUTPUT_TOKENS: vars.KRPII_DEFAULT_MAX_OUTPUT_TOKENS,
-    keys: fileKeyStore(s.keysFile),
+    keys,
     upstreamKeys,
     audit: fileAuditSink(s.auditFile),
     rateLimiter: memoryRateLimiter(s.rateLimitPerMinute),

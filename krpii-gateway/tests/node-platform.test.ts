@@ -28,7 +28,7 @@ async function issue(over: Partial<VirtualKey> = {}) {
 }
 function setup(vars: NodeJS.ProcessEnv = {}) {
   const s = readSettings({ KRPII_DATA_DIR: dir, KRPII_SECRETS_DIR: dir, ...vars });
-  return nodeEnv({}, s, secretFileKeys(dir));
+  return nodeEnv({}, s, secretFileKeys(dir), fileKeyStore(s.keysFile));
 }
 const ask = (key: string, body: object = {}) => ({
   method: 'POST',

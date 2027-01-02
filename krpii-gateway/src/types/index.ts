@@ -19,6 +19,18 @@ export interface Config {
   KRPII_DEFAULT_MAX_OUTPUT_TOKENS?: string;
 }
 
+/** 저장소를 믿을 수 없을 때 (관리자 서비스와 오래 끊김). 요청을 503으로 막는다 */
+export class KeyStoreUnavailableError extends Error {
+  constructor() {
+    super('virtual keys and policies are unavailable or too old');
+    this.name = 'KeyStoreUnavailableError';
+  }
+}
+
+export type PolicyAction = 'allow' | 'mask' | 'block';
+/** 개인정보 유형 → 동작. 없는 유형은 마스킹 (lib/policy.ts) */
+export type Policy = Record<string, PolicyAction>;
+
 /** 가상키 조회. name은 원본 키가 아니라 해시다 (lib/vkey.ts) */
 export interface KeyStore {
   find(name: string): Promise<VirtualKey | null>;
@@ -90,7 +102,10 @@ export interface VirtualKey {
   /** 봉투 암호화된 진짜 키. 설치형은 시크릿 파일을 쓰므로 없다 */
   encrypted_real_key?: string;
   detection_mode: 'fast' | 'balanced' | 'thorough';
+  /** policy가 없을 때만 쓴다 */
   block_on_pii: boolean;
+  /** 팀 정책 (설치형) */
+  policy?: Policy;
   /**
    * balanced 모드에서 NER 서버가 실패했을 때 Stage 1 결과만으로 진행할지.
    * 기본(false/없음)은 요청을 503으로 거부한다 (fail-closed). 이름·주소가 가려지지 않은 채

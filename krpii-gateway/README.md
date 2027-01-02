@@ -73,6 +73,7 @@ node scripts/demo.mjs
 | `src/index.node.ts` | Node 진입점 (`build:node`, `start:node`) |
 | `src/platform/cloudflare.ts` | 저장소 인터페이스의 Cloudflare 구현 (KV, D1, Durable Object) |
 | `src/platform/node.ts` | 저장소 인터페이스의 Node 구현 (파일, 메모리) |
+| `src/platform/node-admin-client.ts` | 관리자 서비스에서 가상키와 팀 정책을 받아 옴 (Node) |
 | `src/platform/node-ner-pool.ts`, `src/ner-worker.node.ts` | 이름·주소 모델을 워커 스레드에서 실행 (Node) |
 | `src/types/index.ts` | `Env`: 앱이 쓰는 저장소 인터페이스 |
 | `src/app.ts` | Hono 라우팅 (테스트가 직접 import) |
@@ -83,6 +84,7 @@ node scripts/demo.mjs
 | `src/lib/name-filter.ts` | 이름으로 잘못 찾은 일반 단어 거르기 |
 | `src/lib/domain-rules.ts` | 의료·금융 번호 규칙 (`krpii-ner/app/domain_rules.py`와 같은 규칙) |
 | `src/lib/body.ts` | 요청 본문 전체 순회 · 마스킹, 응답 복원 |
+| `src/lib/policy.ts` | 팀 정책: 유형별 허용·마스킹·차단 |
 | `src/lib/masking.ts` | `MaskingSession`, `unmask` |
 | `src/lib/crypto.ts` | 봉투 암호화 (AES-256-GCM) |
 | `src/lib/budget.ts` | 일일 예산: 비용 추정, 하루(KST) 누적, 한도 확인 |
@@ -91,6 +93,8 @@ node scripts/demo.mjs
 | `tests/tool-scan.test.ts` | 도구 호출 경로(tool_result, 도구 인자) 검사 |
 | `tests/properties.test.ts` | 속성 테스트 (fast-check) |
 | `tests/gemini.test.ts` | Gemini 업스트림 (주소·키, 마스킹, 사고 토큰 비용) |
+| `tests/policy.test.ts` | 정책: 유형 × 동작 × 요청 형식의 모든 조합 |
+| `tests/node-admin-client.test.ts` | 정책 반영, 5분 제한, 잘못된 응답 |
 | `tests/node-platform.test.ts` | Node 구현, 끊긴 스트림의 감사 기록 |
 | `tests/node-ner-pool.test.ts` | 모델 워커 풀 (분배, 스레드 종료, 대기열) |
 | `scripts/smoke-node.mjs` | 빌드한 Node 서버를 띄워 끝까지 점검 (CI) |

@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 
 from .config import Settings, load_settings
 from .db import check_role, create_pool
-from .routes import auth, teams, users
+from .routes import auth, keys, policies, teams, users
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -46,6 +46,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def health() -> dict:
         return {"ok": True}
 
-    for module in (auth, teams, users):
+    for module in (auth, teams, policies, keys, users):
         app.include_router(module.router)
     return app

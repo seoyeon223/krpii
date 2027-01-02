@@ -83,3 +83,5 @@ def require(*roles: Role):
 
 AnyUser = Annotated[User, require("admin", "team_manager", "auditor")]
 Admin = Annotated[User, require("admin")]
+# 팀 관리자는 자기 팀만. 팀은 routes/teams.py find_team이 확인한다
+Manager = Annotated[User, require("admin", "team_manager")]

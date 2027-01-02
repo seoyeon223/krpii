@@ -56,6 +56,12 @@ def new_team(app):
     return str(app.execute("INSERT INTO teams (name) VALUES (%s) RETURNING id", (uuid.uuid4().hex,)).fetchone()[0])
 
 
+def new_key(app, team):
+    return app.execute(
+        "INSERT INTO virtual_keys (id, key_hash, team_id, name, upstream) VALUES (%s, %s, %s, 'k', 'openai') RETURNING id",
+        (f"vk_{uuid.uuid4().hex}", uuid.uuid4().hex * 2, team)).fetchone()[0]
+
+
 @pytest.fixture
 def world(api, app):
     """두 팀과 역할별 로그인. 팀 관리자는 mine 소속이다."""
@@ -63,6 +69,7 @@ def world(api, app):
     w = {"mine": mine, "other": other}
     for role in ("admin", "team_manager", "auditor"):
         w[role] = login(api, add_user(app, role, mine if role == "team_manager" else None))
+    w["my_key"], w["other_key"] = new_key(app, mine), new_key(app, other)
     w["anonymous"] = client(api)
     w["victim"] = login(api, add_user(app, "team_manager", other))
     return w
@@ -80,6 +87,17 @@ MATRIX = [
     ("GET", "/api/teams/{other}", None, (200, 404, 200)),
     ("PATCH", "/api/teams/{mine}", {"name": "$random"}, (200, 403, 403)),
     ("PATCH", "/api/teams/{other}", {"name": "$random"}, (200, 403, 403)),
+    ("GET", "/api/teams/{mine}/policies", None, (200, 200, 200)),
+    ("GET", "/api/teams/{other}/policies", None, (200, 404, 200)),
+    ("PUT", "/api/teams/{mine}/policies/EMAIL", {"action": "allow"}, (200, 200, 403)),
+    ("PUT", "/api/teams/{other}/policies/EMAIL", {"action": "allow"}, (200, 404, 403)),
+    ("GET", "/api/teams/{mine}/keys", None, (200, 200, 200)),
+    ("GET", "/api/teams/{other}/keys", None, (200, 404, 200)),
+    ("POST", "/api/teams/{mine}/keys", {"name": "k", "upstream": "gemini"}, (201, 201, 403)),
+    ("POST", "/api/teams/{other}/keys", {"name": "k", "upstream": "gemini"}, (201, 404, 403)),
+    ("POST", "/api/teams/{mine}/keys/{my_key}/revoke", None, (200, 200, 403)),
+    ("POST", "/api/teams/{other}/keys/{other_key}/revoke", None, (200, 404, 403)),
+    ("POST", "/api/teams/{mine}/keys/{other_key}/revoke", None, (404, 404, 403)),
     ("GET", "/api/users", None, (200, 200, 200)),
     ("POST", "/api/users", {"email": "$random@example.com", "password": PASSWORD, "role": "admin"}, (201, 403, 403)),
     ("PATCH", "/api/users/{victim}", {"disabled": True}, (200, 403, 403)),
@@ -89,7 +107,7 @@ PUBLIC = {("POST", "/api/auth/login"), ("GET", "/health")}
 
 
 def send(c, w, method, path, body):
-    path = path.format(mine=w["mine"], other=w["other"], victim=w["victim"].me["id"])
+    path = path.format(mine=w["mine"], other=w["other"], victim=w["victim"].me["id"], my_key=w["my_key"], other_key=w["other_key"])
     body = json.loads(json.dumps(body).replace("$random", uuid.uuid4().hex)) if body else None
     return c.request(method, path, json=body)
 
@@ -107,7 +125,7 @@ def test_every_route_is_in_the_matrix(api):
     routes = {(m, r.path) for r in iter_route_contexts(api.routes) for m in r.methods}
 
     def shape(path):
-        return re.sub(r"{\w+}", "{}", path)
+        return re.sub(r"{\w+}", "{}", path).replace("/EMAIL", "/{}")
 
     covered = {(m, shape(p)) for m, p, *_ in MATRIX} | PUBLIC
     assert {(m, shape(p)) for m, p in routes} == covered

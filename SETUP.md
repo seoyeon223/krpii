@@ -159,6 +159,16 @@ KRPII_SECRETS_DIR=secrets npm run start:node    # http://127.0.0.1:8787
 | `KRPII_RATE_LIMIT_PER_MINUTE` | `60` | 가상키당 분당 요청 수 (프로세스마다 따로 셈) |
 | `KRPII_NER_THREADS` | 코어 수 − 1 (최대 4) | 이름·주소 모델을 돌릴 스레드 수. 스레드마다 모델을 하나씩 올립니다 |
 
+### 관리자 서비스와 연결
+
+[krpii-admin](./krpii-admin/README.md)을 띄웠다면 가상키와 팀 정책을 파일 대신 거기서 받습니다. 시크릿 디렉터리에 `internal_service_key`(관리자 서비스와 같은 값)를 두고 `KRPII_ADMIN_URL`을 지정하세요.
+
+| 환경 변수 | 기본값 | 설명 |
+|---|---|---|
+| `KRPII_ADMIN_URL` | 없음 | 내부 API 주소 (예: `http://127.0.0.1:8001`). 있으면 `keys.json`은 쓰지 않습니다 |
+| `KRPII_POLICY_POLL_SECONDS` | `10` (최대 20) | 키와 정책을 새로 받는 주기 |
+| `KRPII_POLICY_MAX_STALE_SECONDS` | `300` (최대 300) | 관리자 서비스와 끊긴 채 저장한 정책을 쓰는 시간. 지나면 모든 요청이 503 `policy_unavailable` |
+
 `NER_SERVICE_URL`, `KRPII_NER_MAX_CHARS`, `KRPII_NER_CACHE`도 Cloudflare와 같은 뜻으로 씁니다.
 
 - **폐기**: `data/keys.json`에서 해당 키의 `status`를 `revoked`로 바꾸면 다음 요청부터 거부됩니다.
@@ -239,6 +249,7 @@ npx wrangler deploy
 | `wasm-opt` 검증 실패 | `krpii-detect/Cargo.toml`의 `wasm-opt` 플래그 확인 (bulk-memory 활성화) |
 | KV/D1 접근 에러 | `wrangler.toml`에 placeholder ID가 남아 있음 |
 | 인증된 요청이 500 | `KRPII_MASTER_KEY`가 가상키를 만들 때와 다름 |
+| `policy_unavailable` (503) | 관리자 서비스와 5분 넘게 끊겼거나 아직 한 번도 연결되지 않음. 주소와 `internal_service_key` 확인 |
 | `ner_unavailable` (503) | `balanced` 키인데 `NER_SERVICE_URL`도 없고 `deploy:ner`로 배포하지도 않음, 또는 NER 서버 장애 |
 | `ner_input_too_long` (413) | 내장 모델의 요청당 길이 한도 초과. 대화를 줄이거나 `KRPII_NER_MAX_CHARS` 조정 |
 | NER 서버 OOM | 메모리 512MB 이상 |

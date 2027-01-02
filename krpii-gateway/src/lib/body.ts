@@ -29,6 +29,7 @@
 import type { Env, PiiMatch } from '../types';
 import { detectMany, type DetectionMode, type DetectOptions } from './detection';
 import type { MaskingSession } from './masking';
+import { actionFor } from './policy';
 
 /** 값이 아니라 프로토콜 식별자인 키 — API가 정한 자리에서, 값이 객체나 배열이 아닐 때만 검사하지 않는다 */
 const SKIP_KEYS = new Set([
@@ -167,7 +168,10 @@ function tryParseJson(s: string): unknown {
 }
 
 export interface MaskBodyResult {
+  /** 찾은 것 전부 (정책이 허용한 유형 포함) */
   matches: PiiMatch[];
+  /** 실제로 가린 것이 있는지. 있으면 응답에서 복원해야 한다 */
+  masked: boolean;
   unscanned: string[];
 }
 
@@ -182,18 +186,19 @@ export async function maskRequestBody(
   const plan = planBody(body);
   // NER 장애 시 NerUnavailableError가 나면 본문은 아직 바뀌지 않은 상태다
   const found = await detectMany(plan.leaves, mode, env, opts);
+  const toMask = found.map((ms) => ms.filter((m) => actionFor(opts.policy, m.entity_type) !== 'allow'));
 
   // 1) 본문 순서대로 값을 등록 → 토큰 번호가 본문 순서, 모든 값이 모든 텍스트에 전파됨
-  found.forEach((ms) => session.register(ms));
+  toMask.forEach((ms) => session.register(ms));
   // 2) 마스킹
   plan.leaves.forEach((leaf, i) => {
-    const masked = session.mask(leaf.text, found[i]);
+    const masked = session.mask(leaf.text, toMask[i]);
     if (masked !== leaf.text) leaf.apply(masked);
   });
   // 3) arguments JSON 다시 직렬화
   plan.finalize.forEach((f) => f());
 
-  return { matches: found.flat(), unscanned: [...plan.unscanned].sort() };
+  return { matches: found.flat(), masked: toMask.some((ms) => ms.length > 0), unscanned: [...plan.unscanned].sort() };
 }
 
 /**

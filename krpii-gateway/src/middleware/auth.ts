@@ -10,7 +10,7 @@
  */
 
 import { createMiddleware } from 'hono/factory';
-import type { Env, RequestContext } from '../types';
+import { KeyStoreUnavailableError, type Env, type RequestContext, type VirtualKey } from '../types';
 import { virtualKeyKvName } from '../lib/vkey';
 
 const VIRTUAL_KEY_PREFIX = 'kp_';
@@ -41,7 +41,16 @@ export const authMiddleware = createMiddleware<{
   }
 
   // 2) 저장소에서 가상키 메타 조회. 원본 키가 아니라 해시로 찾는다 (lib/vkey.ts)
-  const vKeyMeta = await c.env.keys.find(await virtualKeyKvName(vKey));
+  let vKeyMeta: VirtualKey | null;
+  try {
+    vKeyMeta = await c.env.keys.find(await virtualKeyKvName(vKey));
+  } catch (err) {
+    if (!(err instanceof KeyStoreUnavailableError)) throw err;
+    return c.json(
+      { error: { message: 'Request blocked: policies are unavailable, so it was not sent. Retry later.', type: 'policy_unavailable' } },
+      503,
+    );
+  }
   if (!vKeyMeta) {
     return c.json(
       { error: { message: 'API key not found or revoked', type: 'authentication_error' } },

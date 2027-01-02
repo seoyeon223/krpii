@@ -9,9 +9,9 @@
  */
 
 import { Hono } from 'hono';
-import type { Env, PiiMatch, RequestContext, Upstream } from '../types';
+import type { Env, RequestContext } from '../types';
 import { unmaskResponseBody } from '../lib/body';
-import { maskOrReject, modelOrReject, reserveOrReject } from '../lib/guards';
+import { blockOrPass, maskOrReject, modelOrReject, reserveOrReject } from '../lib/guards';
 import { MaskingSession } from '../lib/masking';
 import { logAuditEvent } from '../lib/audit';
 import { authMiddleware } from '../middleware/auth';
@@ -62,13 +62,11 @@ anthropicRouter.post('/messages', async (c) => {
   const scanHeaders: Record<string, string> = unscanned.length
     ? { 'X-KrPII-Unscanned': unscanned.join(',') }
     : {};
-  if (allMatches.length > 0) {
-    const blocked = await maybeBlock(c, ctx, model, allMatches, 'anthropic');
-    if (blocked) return blocked;
-  }
+  const blocked = await blockOrPass(c, ctx, model, allMatches, 'anthropic');
+  if (blocked) return blocked;
 
   // ─── 2) PII 있고 스트림이면 다운그레이드 ───
-  const hadPii = allMatches.length > 0;
+  const hadPii = masked.masked;
   const downgradeStream = hadPii && isStream;
   if (downgradeStream) body.stream = false;
 
@@ -155,30 +153,3 @@ anthropicRouter.post('/messages', async (c) => {
     },
   });
 });
-
-async function maybeBlock(
-  c: any,
-  ctx: RequestContext,
-  model: string | null,
-  matches: PiiMatch[],
-  upstream: Upstream,
-): Promise<Response | null> {
-  if (!ctx.virtual_key.block_on_pii) return null;
-  await logAuditEvent(c.env, ctx, {
-    upstream,
-    model,
-    matches,
-    status: 403,
-    blocked_reason: 'pii_detected_and_block_enabled',
-  });
-  return c.json(
-    {
-      error: {
-        type: 'krpii_blocked',
-        message: 'Request blocked: PII detected',
-        pii_types: [...new Set(matches.map((m) => m.entity_type))],
-      },
-    },
-    403,
-  );
-}

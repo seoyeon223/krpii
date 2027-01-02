@@ -16,8 +16,10 @@ import { serve } from '@hono/node-server';
 import app from './app';
 import { registerLocalNer } from './lib/ner-local';
 import { registerStage1Wasm } from './lib/stage1';
-import { backgroundTasks, nodeEnv, readSettings, secretFileKeys } from './platform/node';
+import { backgroundTasks, fileKeyStore, nodeEnv, readSecret, readSettings, secretFileKeys } from './platform/node';
+import { AdminKeyStore } from './platform/node-admin-client';
 import { NerPool } from './platform/node-ner-pool';
+import type { KeyStore } from './types';
 
 /** WASM·모델 파일 위치. 빌드 결과는 dist/에 있으므로 기본값은 ../src */
 const assets = process.env.KRPII_ASSETS_DIR || join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
@@ -43,13 +45,22 @@ const upstreamKeys = secretFileKeys(settings.secretsDir);
 registerStage1Wasm(readFileSync(join(assets, 'wasm', 'krpii_detect_bg.wasm')));
 const ner = process.env.NER_SERVICE_URL ? 'server' : (await loadNer(settings.nerThreads)) ? `built-in (${settings.nerThreads} threads)` : 'off';
 
-const env = nodeEnv(process.env, settings, upstreamKeys);
+async function openKeyStore(): Promise<KeyStore> {
+  if (!settings.admin) return fileKeyStore(settings.keysFile);
+  const serviceKey = readSecret(settings.secretsDir, 'internal_service_key');
+  if (!serviceKey) throw new Error('KRPII_ADMIN_URL needs the secret file internal_service_key');
+  const store = new AdminKeyStore({ ...settings.admin, serviceKey });
+  await store.start();
+  return store;
+}
+
+const env = nodeEnv(process.env, settings, upstreamKeys, await openKeyStore());
 const tasks = backgroundTasks();
 const server = serve(
   { fetch: (req) => app.fetch(req, env, tasks.ctx), hostname: settings.host, port: settings.port },
   (info) => {
     console.log(`krpii-gateway listening on http://${settings.host}:${info.port}`);
-    console.log(`upstream keys: ${upstreamKeys.available.join(', ') || 'none'} | name/address detection: ${ner}`);
+    console.log(`upstream keys: ${upstreamKeys.available.join(', ') || 'none'} | keys: ${settings.admin ? 'admin service' : 'file'} | name/address detection: ${ner}`);
   },
 );
 

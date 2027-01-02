@@ -1,14 +1,15 @@
 /**
- * 업스트림을 부르기 전에 요청을 막는 검사 세 가지 (OpenAI·Gemini·Anthropic 핸들러 공통).
+ * 업스트림을 부르기 전에 요청을 막는 검사 네 가지 (OpenAI·Gemini·Anthropic 핸들러 공통).
  *
  *   modelOrReject   : model 값 확인. 모델 이름 형식이 아니거나 PII가 있으면 400
  *   maskOrReject    : 본문 마스킹. balanced 모드에서 NER을 쓸 수 없으면 503 (fail-closed),
  *                     내장 모델이 한 요청에서 검사할 수 있는 길이를 넘으면 413
+ *   blockOrPass     : 팀 정책(또는 block_on_pii)이 막는 유형이 있으면 403
  *   reserveOrReject : 일일 예산 예약. 한도를 넘으면 429, 예산 카운터에 닿지 못하면 503 (fail-closed)
  */
 
 import type { Context } from 'hono';
-import type { Env, RequestContext, Upstream } from '../types';
+import type { Env, PiiMatch, RequestContext, Upstream } from '../types';
 import { logAuditEvent } from './audit';
 import { maskRequestBody, type MaskBodyResult } from './body';
 import {
@@ -21,6 +22,7 @@ import {
 import { NerUnavailableError } from './detection';
 import type { MaskingSession } from './masking';
 import { NerInputTooLongError } from './ner-local';
+import { blockedTypes } from './policy';
 import { detectStage1 } from './stage1';
 
 type Ctx = Context<{ Bindings: Env; Variables: { ctx: RequestContext; realKey: string } }>;
@@ -56,6 +58,23 @@ export async function modelOrReject(
   );
 }
 
+/** 정책이 막는 유형이 있으면 403. 업스트림에는 아무것도 보내지 않는다 */
+export async function blockOrPass(
+  c: Ctx,
+  ctx: RequestContext,
+  model: string | null,
+  matches: PiiMatch[],
+  upstream: Upstream,
+): Promise<Response | null> {
+  const blocked = blockedTypes(ctx.virtual_key, matches);
+  if (!blocked) return null;
+  await logAuditEvent(c.env, ctx, { upstream, model, matches, status: 403, blocked_reason: blocked.reason });
+  return c.json(
+    { error: { type: 'krpii_blocked', message: 'Request blocked: PII detected', pii_types: blocked.types } },
+    403,
+  );
+}
+
 export async function maskOrReject(
   c: Ctx,
   ctx: RequestContext,
@@ -68,6 +87,7 @@ export async function maskOrReject(
     return await maskRequestBody(body, session, ctx.virtual_key.detection_mode, c.env, {
       nerFailOpen: ctx.virtual_key.ner_fail_open === true,
       cacheScope: ctx.virtual_key.id,
+      policy: ctx.virtual_key.policy,
     });
   } catch (err) {
     if (!(err instanceof NerUnavailableError)) throw err;
