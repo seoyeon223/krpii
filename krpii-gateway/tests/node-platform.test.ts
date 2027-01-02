@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import app from '../src/app';
-import { backgroundTasks, fileKeyStore, memoryRateLimiter, nodeEnv, readSettings, secretFileKeys } from '../src/platform/node';
+import { backgroundTasks, fileAuditSink, fileKeyStore, memoryRateLimiter, nodeEnv, readSettings, secretFileKeys } from '../src/platform/node';
 import type { VirtualKey } from '../src/types';
 // @ts-expect-error — 순수 JS 스크립트
 import { addToKeysFile, createVirtualKey } from '../scripts/create-vkey.mjs';
@@ -28,7 +28,7 @@ async function issue(over: Partial<VirtualKey> = {}) {
 }
 function setup(vars: NodeJS.ProcessEnv = {}) {
   const s = readSettings({ KRPII_DATA_DIR: dir, KRPII_SECRETS_DIR: dir, ...vars });
-  return nodeEnv({}, s, secretFileKeys(dir), fileKeyStore(s.keysFile));
+  return nodeEnv({}, s, secretFileKeys(dir), fileKeyStore(s.keysFile), fileAuditSink(s.auditFile));
 }
 const ask = (key: string, body: object = {}) => ({
   method: 'POST',

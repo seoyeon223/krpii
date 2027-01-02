@@ -68,6 +68,7 @@ def test_no_cascade_into_logs(owner):
 # ─── 보존 기간 ───
 
 def test_purge_deletes_only_expired(owner, app, retention, team, vkey):
+    app.execute("UPDATE settings SET retention_days = 90")  # 다른 테스트가 바꿨을 수 있다
     old, new = add_log(app, team, vkey), add_log(app, team, vkey, occurred_at="2000-01-01")
     old_admin, new_admin = add_admin_log(app), add_admin_log(app)
     owner.execute("UPDATE request_logs SET recorded_at = now() - interval '91 days' WHERE id = %s", (old,))

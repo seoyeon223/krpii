@@ -34,6 +34,7 @@ export async function logAuditEvent(
     blocked_reason?: string;
   },
 ): Promise<void> {
+  ctx.audited = true;
   // 응답 usage로 비용을 추정해 감사 로그에 남긴다
   const cost = estimateCostMicrocents(params.model, params.tokens_in, params.tokens_out, env);
   // 예산 예약이 있으면 정산한다 (한 요청에 한 번).

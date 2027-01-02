@@ -15,9 +15,10 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
+import psycopg
 import pytest
 
 ROOT = Path(__file__).parent.parent
@@ -71,8 +72,9 @@ class Stack:
         class Llm(BaseHTTPRequestHandler):
             def do_POST(self):
                 sent.append(self.rfile.read(int(self.headers["content-length"])).decode())
-                out = b'{"choices":[]}'
-                self.send_response(200)
+                # BROKEN: 받은 본문을 JSON이 아닌 채로 돌려준다. REFUSE: 본문을 담은 오류를 준다
+                out = ("x" + sent[-1]).encode() if "BROKEN" in sent[-1] else sent[-1].encode() if "REFUSE" in sent[-1] else b'{"choices":[]}'
+                self.send_response(400 if "REFUSE" in sent[-1] else 200)
                 self.send_header("content-type", "application/json")
                 self.send_header("content-length", str(len(out)))
                 self.end_headers()
@@ -103,9 +105,12 @@ class Stack:
             "KRPII_SECRETS_DIR": str(self.tmp), "KRPII_DATA_DIR": str(self.tmp), "KRPII_RATE_LIMIT_PER_MINUTE": "100000", **extra})
         wait(lambda: up(self.gateway), 20)
 
-    def stop(self, name):
+    def logs(self, **params):
+        return self.api("GET", f"/api/logs/requests?{urlencode({'limit': 200, **params})}")[1]["items"]
+
+    def stop(self, name, sig=signal.SIGTERM):
         p = self.procs.pop(name)
-        p.send_signal(signal.SIGTERM)
+        p.send_signal(sig)
         p.wait(15)
 
     def close(self):
@@ -121,8 +126,11 @@ class Stack:
         self.api = lambda method, path, body=None: call(f"{self.admin}{path}", body, method, **auth)
 
     def ask(self, key, text):
+        return self.send(key, {"messages": [{"role": "user", "content": text}]})
+
+    def send(self, key, body):
         self.sent.clear()
-        status, body, _ = call(f"{self.gateway}/v1/chat/completions", {"model": "m", "messages": [{"role": "user", "content": text}]}, Authorization=f"Bearer {key}")
+        status, body, _ = call(f"{self.gateway}/v1/chat/completions", {"model": "m", **body}, Authorization=f"Bearer {key}")
         return status, (body.get("error") or {}).get("type")
 
 
@@ -192,6 +200,119 @@ def test_gateway_blocks_when_admin_is_down_too_long(stack):
     stack.start_internal()
     wait(lambda: stack.ask(k, "hi")[0] == 200, 10)
 
-    logs = "".join(p.read_text() for p in stack.tmp.glob("*.log")) + (stack.tmp / "audit.jsonl").read_text()
+    logs = "".join(p.read_text() for p in stack.tmp.glob("*.log"))
     for secret in (k, RRN, EMAIL, "k" * 48, "sk-real", PASSWORD):
         assert secret not in logs
+
+
+def test_logs_survive_outage_and_kill(stack):
+    """관리자 서비스가 멈춘 동안의 기록은 게이트웨이를 강제로 죽여도 남고, 돌아오면 한 번씩만 저장된다."""
+    _, team, _ = stack.api("POST", "/api/teams", {"name": "기록 시험"})
+    _, key, _ = stack.api("POST", f"/api/teams/{team['id']}/keys", {"name": "k", "upstream": "openai"})
+    wait(lambda: stack.ask(key["key"], EMAIL)[0] == 200, 30)
+    shown = wait(lambda: stack.logs(key_id=key["id"]), 10)
+    stack.stop("internal")
+    assert [stack.ask(key["key"], t)[0] for t in ("hi", EMAIL, RRN)] == [200, 200, 403]
+    stack.stop("gateway", signal.SIGKILL)
+    stack.start_internal()
+    stack.start_gateway()
+    wait(lambda: len(stack.logs(key_id=key["id"])) >= 4, 10)
+    time.sleep(2)
+    rows = stack.logs(key_id=key["id"])
+    assert [(r["status"], r["blocked_reason"], r["pii_counts"]) for r in rows] == [
+        (403, "policy_block", {"RRN": 1}), (200, None, {"EMAIL": 1}), (200, None, {}), (200, None, {"EMAIL": 1})]
+    assert stack.api("GET", f"/api/teams/{team['id']}/keys")[1][0]["last_used_at"]
+    print(f"\n요청이 기록 조회에 보이기까지 {shown:.1f}초")
+
+
+SAMPLES = {  # 게이트웨이 tests/policy.test.ts와 같다
+    "RRN": ("주민번호", "800101-1000008"), "ARN": ("외국인등록번호", "900101-5000003"), "DRIVER_LICENSE": ("운전면허", "11-22-333333-44"),
+    "BRN": ("사업자번호", "220-81-83676"), "CRN": ("법인등록번호", "110111-0000010"), "PASSPORT": ("여권번호", "M12345678"),
+    "PHONE_MOBILE": ("연락처", "010-1234-5678"), "PHONE_LANDLINE": ("전화", "02-1234-5678"), "CREDIT_CARD": ("카드", "4532-0151-1283-0366"),
+    "BANK_ACCOUNT": ("국민은행 계좌번호", "123456-12-123456"), "EMAIL": ("메일", "hong@example.com"), "IPV4": ("서버", "192.168.10.25"),
+    "HEALTH_INSURANCE": ("건강보험증번호", "12345678901"),
+}
+NAME, ADDRESS = "김민수", "서울특별시 강남구 테헤란로 152"
+
+
+def test_no_original_text_in_database_or_logs(stack, db):
+    """유형 × 동작 × 들어가는 자리로 보낸 뒤, 모든 테이블과 모든 로그 파일에서 원문을 찾는다."""
+    _, team, _ = stack.api("POST", "/api/teams", {"name": "원문 검색 시험"})
+    base = f"/api/teams/{team['id']}"
+    modes = ["fast"] + (["balanced"] if (GATEWAY / "src/ner-model/model.bin").exists() else [])
+    keys = {m: stack.api("POST", f"{base}/keys", {"name": m, "upstream": "openai", "detection_mode": m})[1] for m in modes}
+    stack.stop("gateway")
+    stack.start_gateway(KRPII_POLICY_POLL_SECONDS="1")
+
+    sent, seen = 0, set()
+    for action in ("allow", "mask", "block"):
+        for t in SAMPLES:
+            stack.api("PUT", f"{base}/policies/{t}", {"action": action})
+        time.sleep(2.5)  # 정책 반영 (1초 주기)
+        for t, (label, value) in SAMPLES.items():
+            text = f"{label} {value} 확인"
+            args = json.dumps({"q": text}, ensure_ascii=False)
+            bodies = [
+                {"messages": [{"role": "user", "content": text}]},
+                {"messages": [{"role": "user", "content": text}], "stream": True},
+                {"messages": [{"role": "assistant", "tool_calls": [{"id": "t", "type": "function", "function": {"name": "f", "arguments": args}}]}]},
+                {"messages": [{"role": "user", "content": f"BROKEN {text}"}]},
+                {"messages": [{"role": "user", "content": f"REFUSE {text}"}]},
+                {"messages": [], "model": value},
+            ]
+            for i, body in enumerate(bodies):
+                if i == 1:
+                    send_stream(stack, keys["fast"]["key"], body)
+                    status = None
+                else:
+                    status, _ = stack.send(keys["fast"]["key"], body)
+                sent += 1
+                if i < 5:
+                    assert bool(stack.sent) == (action != "block"), (action, t, i)
+                    if stack.sent:
+                        assert (value in stack.sent[0]) == (action == "allow"), (action, t, i)
+                if i == 3 and action != "block":
+                    assert status == 500
+            seen.add(t)
+    if "balanced" in keys:
+        status, _ = stack.ask(keys["balanced"]["key"], f"담당자 {NAME}, 배송지 {ADDRESS}")
+        assert status == 200 and NAME not in stack.sent[0]
+        sent += 1
+    # 관리자 쪽에도 넣어 본다: 로그인 칸, 검색창, 모르는 필드
+    for value in (RRN, EMAIL, NAME):
+        call(f"{stack.admin}/api/auth/login", {"email": f"{value}@x.kr" if "@" not in value else value, "password": value})
+        assert stack.api("GET", f"/api/logs/requests?{urlencode({'model': value + ' '})}")[0] == 422
+        assert stack.api("POST", "/api/teams", {"name": "x", "memo": value})[0] == 422
+
+    # 보낸 요청이 빠짐없이 기록됐다
+    def count():
+        with psycopg.connect(db.conninfo("owner")) as conn:
+            return conn.execute("SELECT count(*) FROM request_logs WHERE team_id = %s", (team["id"],)).fetchone()[0]
+    wait(lambda: count() >= sent, 15)
+    assert count() == sent and seen == set(SAMPLES)
+
+    with psycopg.connect(db.conninfo("owner")) as conn:
+        tables = [r[0] for r in conn.execute("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")]
+        places = {f"테이블 {t}": "\n".join(r[0] for r in conn.execute(f'SELECT x::text FROM "{t}" x')) for t in tables}
+    secrets = {"db_app_password", "internal_service_key", "openai_api_key"}
+    for p in stack.tmp.rglob("*"):
+        if p.is_file() and p.name not in secrets:
+            places[f"파일 {p.name}"] = p.read_text()
+    assert "원문 검색 시험" in places["테이블 teams"] and "POST /v1/chat/completions" in places["파일 gateway.log"]  # 검색이 되는지 확인
+    values = [v for _, v in SAMPLES.values()] + [NAME, ADDRESS, "테헤란로"] + [k["key"] for k in keys.values()]
+    for where, text in places.items():
+        for v in values:
+            assert v not in text and v.replace("-", "") not in text, f"{where}에 원문이 남음: {v}"
+    print(f"\n요청 {sent}건 뒤 테이블 {len(tables)}개, 파일 {len(places) - len(tables)}개에서 원문 {len(values)}개를 찾음: 0건")
+
+
+def send_stream(stack, key, body):
+    """스트리밍 응답은 JSON이 아니라서 따로 읽는다."""
+    stack.sent.clear()
+    req = Request(f"{stack.gateway}/v1/chat/completions", json.dumps({"model": "m", **body}).encode(),
+                  {"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
+    try:
+        with urlopen(req, timeout=10) as r:
+            r.read()
+    except HTTPError as e:
+        e.read()

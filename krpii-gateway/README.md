@@ -74,6 +74,7 @@ node scripts/demo.mjs
 | `src/platform/cloudflare.ts` | 저장소 인터페이스의 Cloudflare 구현 (KV, D1, Durable Object) |
 | `src/platform/node.ts` | 저장소 인터페이스의 Node 구현 (파일, 메모리) |
 | `src/platform/node-admin-client.ts` | 관리자 서비스에서 가상키와 팀 정책을 받아 옴 (Node) |
+| `src/platform/node-audit-client.ts` | 요청 기록을 디스크에 둔 뒤 관리자 서비스로 전송 (Node) |
 | `src/platform/node-ner-pool.ts`, `src/ner-worker.node.ts` | 이름·주소 모델을 워커 스레드에서 실행 (Node) |
 | `src/types/index.ts` | `Env`: 앱이 쓰는 저장소 인터페이스 |
 | `src/app.ts` | Hono 라우팅 (테스트가 직접 import) |
@@ -94,6 +95,7 @@ node scripts/demo.mjs
 | `tests/properties.test.ts` | 속성 테스트 (fast-check) |
 | `tests/gemini.test.ts` | Gemini 업스트림 (주소·키, 마스킹, 사고 토큰 비용) |
 | `tests/policy.test.ts` | 정책: 유형 × 동작 × 요청 형식의 모든 조합 |
+| `tests/node-audit-client.test.ts` | 요청 기록 전송: 끊김, 재시작, 거부, 원문 없음 |
 | `tests/node-admin-client.test.ts` | 정책 반영, 5분 제한, 잘못된 응답 |
 | `tests/node-platform.test.ts` | Node 구현, 끊긴 스트림의 감사 기록 |
 | `tests/node-ner-pool.test.ts` | 모델 워커 풀 (분배, 스레드 종료, 대기열) |

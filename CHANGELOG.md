@@ -10,8 +10,9 @@
 ### Added
 - **Node에서 실행 (설치형).** `npm run build:node`, `npm run start:node`. 저장소 접근을 인터페이스(`KeyStore`, `UpstreamKeys`, `AuditSink`, `BudgetStore`, `RateLimiter`)로 분리하고 Cloudflare와 Node 구현을 `src/platform/`에 둔다. 실제 LLM 키는 시크릿 파일로 받는다. 이름·주소 모델은 워커 스레드에서 돌아 긴 글을 검사하는 동안 다른 요청이 멈추지 않는다 (`KRPII_NER_THREADS`). 일일 예산과 데모 경로는 지원하지 않는다 ([SETUP.md](./SETUP.md#내-서버에서-실행-node))
 - **팀 정책과 가상키 관리 (설치형).** 팀과 개인정보 유형별로 허용·마스킹·차단을 정하고 가상키를 발급·폐기한다. 게이트웨이는 10초마다 내부 API에서 받아 적용하고, 5분 넘게 끊기면 모든 요청을 막는다 (`lib/policy.ts`, `platform/node-admin-client.ts`, `krpii-admin/app/internal.py`)
+- **요청 기록, 변경 기록, 보존 기간 (설치형).** 게이트웨이가 요청 기록을 디스크에 먼저 쓴 뒤 관리자 서비스로 보낸다. 끊기거나 강제 종료돼도 남고 한 번만 저장된다 (`platform/node-audit-client.ts`, `krpii-admin/app/ingest.py`). 기록 조회 API(`app/routes/logs.py`), 보존 기간 설정, 별도 DB 계정으로 도는 삭제 작업(`app/retention.py`)
 - **관리자 서비스 로그인과 역할.** FastAPI로 로그인, 팀·사용자 API와 관리자·팀 관리자·감사자 역할 (`krpii-admin/app/`). 역할과 API의 모든 조합을 테스트하고, 표에 없는 API가 생기면 CI가 실패한다
-- **관리자 서비스 DB 스키마.** PostgreSQL 마이그레이션(`krpii-admin/`). 계정을 셋으로 나눠 앱은 기록을 추가·조회만 할 수 있고, 지우는 일은 보존 기간이 지난 기록만 별도 계정이 한다. 아직 게이트웨이와 연결되지 않았다
+- **관리자 서비스 DB 스키마.** PostgreSQL 마이그레이션(`krpii-admin/`). 계정을 셋으로 나눠 앱은 기록을 추가·조회만 할 수 있고, 지우는 일은 보존 기간이 지난 기록만 별도 계정이 한다.
 - **Gemini 업스트림.** `create-vkey.mjs --upstream gemini`로 만든 가상키는 `/v1/chat/completions`·`/v1/models`를 Google의 OpenAI 호환 API로 보낸다. `total_tokens`에만 잡히는 사고 토큰도 출력 비용으로 계산하고, `extra_content.google.thought_signature`는 바꾸지 않는다
 - **내장 이름·주소 모델 (선택).** `npm run deploy:ner`로 배포하면 newmean-ai/pii small(Apache-2.0)이 Worker 안에서 돌아 NER 서버 없이 `balanced` 모드를 쓴다 (`src/index.builtin-ner.ts`, `lib/ner-local.ts`, `scripts/build-ner.mjs`). `NER_SERVICE_URL`이 있으면 지금처럼 서버를 쓰고, 기본 배포(`npm run deploy`)는 바뀌지 않는다
 - 내장 모델이 이미 검사한 텍스트의 결과를 재사용 (`lib/ner-cache.ts`). 해시와 위치만 isolate 메모리에 두고 가상키끼리 나누지 않는다. `KRPII_NER_CACHE=off`로 끌 수 있다
@@ -23,6 +24,8 @@
 - **가상키 원본을 저장하지 않음 (호환되지 않는 변경).** KV는 SHA-256 해시로 조회하고, 감사 로그·예산·rate limit은 별도 ID(`vk_...`)를 쓴다. 이전에 발급한 가상키는 401이 되므로 다시 발급해야 한다 (`lib/vkey.ts`, `create-vkey.mjs` 출력 형식 변경, [SETUP.md](./SETUP.md#가상키-발급))
 - 클라이언트가 끊거나 업스트림이 도중에 실패한 스트림도 감사 로그와 예산에 반영 (`lib/sse.ts`)
 - 요청 로그에 쿼리 문자열을 남기지 않음 (`app.ts`)
+- **번호만 든 `model` 거부.** 면허·여권·계좌·보험증번호는 앞말이 있어야 탐지되므로, `model`에 번호만 넣으면 업스트림과 감사 로그에 그대로 남았다. 거의 숫자로 된 값은 400 `invalid_model` (`lib/guards.ts`)
+- 업스트림 연결 실패나 깨진 응답으로 500이 된 요청도 감사 로그에 남긴다. 이때 콘솔에 오류 메시지를 쓰지 않는다 (JSON 파싱 오류에는 본문 일부가 들어 있다) (`app.ts`)
 - **`model` 필드 검사.** 모델 이름 형식이 아니거나 PII가 들어 있으면 400 `invalid_model`. 이전에는 업스트림과 감사 로그에 그대로 갔다 (`lib/guards.ts`)
 - **NER 장애 시 fail-closed.** balanced 모드에서 NER이 실패하면 Stage 1 결과만으로 진행해 이름·주소가 그대로 나가던 문제. 기본은 503 `ner_unavailable`(업스트림 호출 없음), 키별 `ner_fail_open`으로 예전 동작 선택 (`lib/detection.ts`, `lib/guards.ts`, `create-vkey.mjs --ner-fail-open`). NER 서버도 모델 오류를 200 대신 503으로 알림 (`krpii-ner/app/main.py`)
 - **일일 예산 하드 한도.** 사용액이 이미 한도를 넘었는지만 보던 소프트 한도(동시 요청이 함께 통과, KV 합산 누락)를 Durable Object `BudgetCounter`의 예약·정산으로 교체. 업스트림 호출 전에 최대 비용을 예약하고, 응답 후 실제 비용으로 정산. OpenAI 요청에 출력 상한이 없으면 예산 키에만 `max_completion_tokens` 주입. `BUDGET` 바인딩이 없으면 예산 키는 503 (`lib/budget.ts`, `lib/budget-counter.ts`, `wrangler.toml`)

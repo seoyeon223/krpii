@@ -1,6 +1,7 @@
 /** model 필드: 마스킹 대상이 아니고 감사 로그에 그대로 남으므로, PII나 잘못된 형식이면 보내기 전에 거부한다. */
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import app from '../src/app';
+import { looksLikeModelName } from '../src/lib/guards';
 import { makeEnv } from './helpers/env';
 import { initStage1ForTests } from './helpers/wasm';
 
@@ -76,4 +77,12 @@ describe.each(ROUTES)('model 검사 %s (%s)', (path, key) => {
   it('model이 없으면 업스트림이 판단한다', async () => {
     expect((await send(path, key, undefined)).sent).toHaveLength(1);
   });
+});
+
+describe('앞말 없이 번호만 든 model', () => {
+  it.each(['11-22-333333-44', 'M12345678', 'AB1234567', '123456-12-123456', '12345678901', '110-20241231', '01012345678', 'x-900101.5000003', '123'])(
+    '%s: 거부한다', (v) => expect(looksLikeModelName(v)).toBe(false));
+  it.each(['o1', 'o3-mini', 'o1-2024-12-17', 'gpt-4', 'gpt-4o-2024-08-06', 'gpt-5.4-mini', 'claude-3-5-sonnet-20241022', 'claude-opus-5-6',
+    'gemini-2.5-pro-preview-05-06', 'ft:gpt-4o-mini-2024-07-18:acme::9abcDEF1', 'models/gemini-2.0-flash-001'])(
+    '%s: 통과한다', (v) => expect(looksLikeModelName(v)).toBe(true));
 });

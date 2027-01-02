@@ -105,7 +105,7 @@ jobs:
       # 설치형: 빌드한 Node 서버를 띄워 목 LLM으로 요청을 끝까지 보낸다
       - run: npm run build:node
       - run: node scripts/smoke-node.mjs
-      # 관리자 서비스와 게이트웨이를 함께 띄워 정책 반영과 장애 시 차단을 확인한다
+      # 관리자 서비스와 게이트웨이를 함께 띄워 정책 반영, 장애 시 차단, 기록에 원문이 없는지를 확인한다
       - name: Admin service integration
         working-directory: krpii-admin
         run: |

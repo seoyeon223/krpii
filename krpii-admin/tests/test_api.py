@@ -1,6 +1,7 @@
 """로그인, 역할, 팀 범위. 실제 PostgreSQL에 krpii_app 계정으로 접속한다."""
 
 import json
+import random
 import re
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -101,6 +102,14 @@ MATRIX = [
     ("GET", "/api/users", None, (200, 200, 200)),
     ("POST", "/api/users", {"email": "$random@example.com", "password": PASSWORD, "role": "admin"}, (201, 403, 403)),
     ("PATCH", "/api/users/{victim}", {"disabled": True}, (200, 403, 403)),
+    ("GET", "/api/logs/requests", None, (200, 200, 200)),
+    ("GET", "/api/logs/requests?team_id={mine}", None, (200, 200, 200)),
+    ("GET", "/api/logs/requests?team_id={other}", None, (200, 404, 200)),
+    ("GET", "/api/logs/changes", None, (200, 200, 200)),
+    ("GET", "/api/logs/changes?team_id={mine}", None, (200, 200, 200)),
+    ("GET", "/api/logs/changes?team_id={other}", None, (200, 404, 200)),
+    ("GET", "/api/settings", None, (200, 200, 200)),
+    ("PATCH", "/api/settings", {"retention_days": "$days"}, (200, 403, 403)),
     ("POST", "/api/auth/logout", None, (204, 204, 204)),
 ]
 PUBLIC = {("POST", "/api/auth/login"), ("GET", "/health")}
@@ -108,7 +117,7 @@ PUBLIC = {("POST", "/api/auth/login"), ("GET", "/health")}
 
 def send(c, w, method, path, body):
     path = path.format(mine=w["mine"], other=w["other"], victim=w["victim"].me["id"], my_key=w["my_key"], other_key=w["other_key"])
-    body = json.loads(json.dumps(body).replace("$random", uuid.uuid4().hex)) if body else None
+    body = json.loads(json.dumps(body).replace("$random", uuid.uuid4().hex).replace('"$days"', str(random.randint(90, 3650)))) if body else None
     return c.request(method, path, json=body)
 
 
@@ -125,7 +134,7 @@ def test_every_route_is_in_the_matrix(api):
     routes = {(m, r.path) for r in iter_route_contexts(api.routes) for m in r.methods}
 
     def shape(path):
-        return re.sub(r"{\w+}", "{}", path).replace("/EMAIL", "/{}")
+        return re.sub(r"{\w+}", "{}", path.split("?")[0]).replace("/EMAIL", "/{}")
 
     covered = {(m, shape(p)) for m, p, *_ in MATRIX} | PUBLIC
     assert {(m, shape(p)) for m, p in routes} == covered

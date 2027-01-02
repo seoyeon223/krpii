@@ -1,6 +1,6 @@
 # krpii-admin
 
-설치형 KrPII Gateway의 관리자 서비스. 로그인, 역할, 팀·사용자·정책·가상키 API가 있고 게이트웨이가 정책을 받아 간다. 요청 기록 수집과 화면은 아직 없다 (그래서 키의 `last_used_at`은 비어 있다).
+설치형 KrPII Gateway의 관리자 서비스. 로그인, 역할, 팀·사용자·정책·가상키·기록 API가 있다. 게이트웨이는 정책을 받아 가고 요청 기록을 보낸다. 화면은 아직 없다.
 
 ## 준비
 
@@ -39,12 +39,21 @@ KRPII_COOKIE_SECURE=false uv run uvicorn --factory app.main:create_app --port 80
 uv run uvicorn --factory app.internal:create_app --port 8001
 ```
 
+보존 기간이 지난 기록을 지우는 작업도 따로 띄운다. 다른 DB 계정(`krpii_retention`)을 쓴다.
+
+```bash
+uv run python -m app.retention --every 24    # 24시간마다. --every를 빼면 한 번만 (cron용, 실패하면 종료 코드 1)
+```
+
+띄우지 않으면 기록이 계속 쌓인다.
+
 게이트웨이 쪽 설정은 [SETUP.md](../SETUP.md#관리자-서비스와-연결).
 
 | 환경 변수 | 기본값 | 설명 |
 |---|---|---|
 | `KRPII_DATABASE_URL` | `postgresql://krpii_app@127.0.0.1/krpii` | `krpii_app` 계정. 기록을 고칠 수 있는 계정이면 시작하지 않는다 |
-| `KRPII_SECRETS_DIR` | `/run/secrets` | `db_app_password` 파일이 있는 곳 |
+| `KRPII_RETENTION_DATABASE_URL` | `postgresql://krpii_retention@127.0.0.1/krpii` | 삭제 작업용 |
+| `KRPII_SECRETS_DIR` | `/run/secrets` | `db_app_password`, `db_retention_password`, `internal_service_key` 파일이 있는 곳 |
 | `KRPII_COOKIE_SECURE` | `true` | HTTPS 없이 쓸 때만 `false`. 끄면 세션 쿠키가 평문으로 오간다 |
 | `KRPII_SESSION_HOURS` | `12` | 로그인 유지 시간 |
 
@@ -59,6 +68,9 @@ uv run uvicorn --factory app.internal:create_app --port 8001
 | `GET /api/teams/{id}/policies`, `/keys` | 전체 | 자기 팀 | 전체 |
 | `PUT /api/teams/{id}/policies/{유형}` | O | 자기 팀 | 403 |
 | `POST /api/teams/{id}/keys`, `/keys/{키}/revoke` | O | 자기 팀 | 403 |
+| `GET /api/logs/requests`, `/api/logs/changes` | 전체 | 자기 팀 | 전체 |
+| `GET /api/settings` | O | O | O |
+| `PATCH /api/settings` | O | 403 | 403 |
 | `POST /api/users`, `PATCH /api/users/{id}` | O | 403 | 403 |
 | `POST /api/auth/login`, `logout`, `password`, `GET /api/auth/me` | O | O | O |
 
@@ -77,6 +89,14 @@ uv run uvicorn --factory app.internal:create_app --port 8001
 - 정책은 탐지기가 정한 유형을 따른다. 탐지기가 놓치거나 다른 유형으로 본 값에는 그 정책이 적용되지 않는다.
 - 변경과 키 폐기는 게이트웨이에 약 10초(최대 30초) 안에 반영된다. 5분 넘게 끊기면 게이트웨이가 모든 요청을 막는다.
 
+## 기록
+
+- `GET /api/logs/requests`: 시각, 팀, 키, 모델, 유형별 건수, 결과, 지연 시간. 조건은 `team_id`, `key_id`, `model`(일부만 맞아도 됨), `pii_type`, `outcome`(`ok`·`blocked`·`error`), `since`·`until`(시간대 필수).
+- `GET /api/logs/changes`: 누가 무엇을 어떻게 바꿨는지. 조건은 `team_id`, `user_id`, `action`, `since`·`until`.
+- 최신순으로 `limit`개(기본 50, 최대 200)씩 준다. 응답의 `next`를 `before`로 넘기면 다음 쪽이다.
+- 요청 기록은 보통 1초 안에 보인다. 기록하지 않는 요청은 [SECURITY.md](../SECURITY.md#무엇이-어디에-얼마나-남는가) 참고.
+- `PATCH /api/settings`의 `retention_days`(30~3650)로 보존 기간을 바꾼다. 줄이면 다음 삭제 작업 때 그만큼 지워진다.
+
 API를 추가하면 `tests/test_api.py`의 역할 표에도 넣어야 한다. 빠뜨리면 테스트가 실패한다.
 
 ## 계정
@@ -85,7 +105,7 @@ API를 추가하면 `tests/test_api.py`의 역할 표에도 넣어야 한다. �
 |---|---|---|
 | `krpii_owner` | 마이그레이션 | 전부 (테이블 주인). 서비스에는 넣지 않는다 |
 | `krpii_app` | 관리자 서비스 | 추가와 조회만. 기록 시각(`recorded_at`)도 정할 수 없다 |
-| `krpii_retention` | 보존 기간 작업 | `SELECT * FROM purge_expired_logs()` 실행만 |
+| `krpii_retention` | 보존 기간 작업 | `SELECT * FROM purge_expired_logs()` 실행만. 지운 건수가 `admin_logs`에 남는다 |
 
 막지 못하는 것: DB 슈퍼유저와 `krpii_owner`는 기록을 고칠 수 있다. 앱 계정을 얻은 공격자는 가짜 기록을 **추가**할 수 있고, 보존 기간을 30일까지 줄일 수 있다.
 

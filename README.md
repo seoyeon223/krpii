@@ -115,7 +115,7 @@ client.chat.completions.create(
 krpii/
 ├── krpii-detect/    Rust 탐지 라이브러리 → WASM (게이트웨이 Stage 1)
 ├── krpii-gateway/   Cloudflare Workers 프록시 (Hono)            ★ 필수
-├── krpii-admin/     설치형 관리자 서비스 (로그인·정책·키, 개발 중)  선택
+├── krpii-admin/     설치형 관리자 서비스 (로그인·정책·키·기록, 개발 중)  선택
 ├── krpii-ner/       한국어 NER 서버 (FastAPI, Stage 2)          선택
 ├── benchmark/       합성 데이터셋 · Presidio 비교 · 우회 테스트셋
 ├── docs/demo/       README 데모 SVG 생성 스크립트
@@ -156,9 +156,9 @@ Cloudflare 배포, 가상키 발급, 이름·주소 탐지(내장 모델 또는 
 
 ```bash
 cd krpii-detect  && cargo test           # 39 unit + 10 속성(proptest) + 2 doctest
-cd krpii-gateway && npm test             # 217 + 6 속성(fast-check)
+cd krpii-gateway && npm test             # 250 + 6 속성(fast-check)
 cd krpii-ner     && pytest tests/        # 13
-cd krpii-admin   && uv run pytest        # 217 (PostgreSQL 필요, krpii-admin/README.md)
+cd krpii-admin   && uv run pytest        # 305 (PostgreSQL 필요, krpii-admin/README.md)
 cd krpii-detect/fuzz && cargo +nightly fuzz run mask_roundtrip seeds   # 퍼징 (nightly)
 ```
 

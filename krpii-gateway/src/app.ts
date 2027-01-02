@@ -18,12 +18,13 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
-import type { Env } from './types';
+import type { Env, RequestContext } from './types';
+import { logAuditEvent } from './lib/audit';
 import { openaiRouter } from './handlers/openai';
 import { anthropicRouter } from './handlers/anthropic';
 import { echoRouter } from './handlers/echo';
 
-const app = new Hono<{ Bindings: Env }>();
+const app = new Hono<{ Bindings: Env; Variables: { ctx?: RequestContext } }>();
 
 // 쿼리 문자열은 로그에 남기지 않는다 (개인정보가 들어올 수 있다)
 app.use('*', logger((line) => console.log(line.replace(/\?\S*/, ''))));
@@ -73,8 +74,20 @@ app.notFound((c) =>
 );
 
 // 전역 에러 핸들러
-app.onError((err, c) => {
-  console.error('Unhandled error:', err);
+app.onError(async (err, c) => {
+  // 메시지는 남기지 않는다. JSON 파싱 오류에는 본문 일부가 들어 있다
+  const at = (err.stack ?? '').split('\n').filter((l) => /^\s+at /.test(l)).slice(0, 8);
+  console.error(['Unhandled error: ' + err.name, ...at].join('\n'));
+  // 업스트림에 보냈을 수 있는 요청은 실패해도 기록한다. 비용을 모르므로 예산 예약은 그대로 둔다
+  const ctx = c.get('ctx');
+  if (ctx?.checked && !ctx.audited) {
+    ctx.budget_reservation = undefined;
+    try {
+      await logAuditEvent(c.env, ctx, { upstream: ctx.virtual_key.upstream, ...ctx.checked, status: 500 });
+    } catch (e) {
+      console.error('audit write failed:', (e as Error).name);
+    }
+  }
   return c.json(
     {
       error: {

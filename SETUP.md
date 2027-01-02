@@ -154,7 +154,7 @@ KRPII_SECRETS_DIR=secrets npm run start:node    # http://127.0.0.1:8787
 | 환경 변수 | 기본값 | 설명 |
 |---|---|---|
 | `HOST`, `PORT` | `127.0.0.1`, `8787` | 다른 컴퓨터에서 접속하려면 `HOST=0.0.0.0`. TLS는 앞단 프록시에서 처리하세요 |
-| `KRPII_DATA_DIR` | `data` | `keys.json`(가상키 해시), `audit.jsonl`(감사 로그) |
+| `KRPII_DATA_DIR` | `data` | `keys.json`(가상키 해시), `audit.jsonl`(감사 로그). 관리자 서비스를 쓰면 `outbox/`(보내기 전 기록) |
 | `KRPII_SECRETS_DIR` | `/run/secrets` | 실제 LLM 키 파일. 바꾸면 다시 시작해야 합니다. NER 서버를 쓰면 `ner_api_key`도 여기에 |
 | `KRPII_RATE_LIMIT_PER_MINUTE` | `60` | 가상키당 분당 요청 수 (프로세스마다 따로 셈) |
 | `KRPII_NER_THREADS` | 코어 수 − 1 (최대 4) | 이름·주소 모델을 돌릴 스레드 수. 스레드마다 모델을 하나씩 올립니다 |
@@ -171,6 +171,7 @@ KRPII_SECRETS_DIR=secrets npm run start:node    # http://127.0.0.1:8787
 
 `NER_SERVICE_URL`, `KRPII_NER_MAX_CHARS`, `KRPII_NER_CACHE`도 Cloudflare와 같은 뜻으로 씁니다.
 
+- **요청 기록**: 관리자 서비스를 쓰면 `data/outbox/`에 먼저 쓰고 1초마다 보냅니다. 끊긴 동안의 기록도 여기 남으므로 이 디렉터리는 재시작해도 유지되는 곳에 두고, 게이트웨이마다 따로 쓰세요. `outbox/rejected.jsonl`이 생기면 관리자 서비스가 거부한 기록이 있다는 뜻이니 확인이 필요합니다.
 - **폐기**: `data/keys.json`에서 해당 키의 `status`를 `revoked`로 바꾸면 다음 요청부터 거부됩니다.
 - **긴 글**: 이름·주소 검사는 별도 스레드에서 돌아 다른 요청을 막지 않습니다. 다만 스레드가 모두 바쁘면 `balanced` 요청은 차례를 기다리고, 100건 넘게 밀리면 503 `ner_unavailable`을 받습니다.
 - **지원하지 않는 것**: 일일 예산(예산이 있는 키는 503), 데모 경로(`/demo`는 404).

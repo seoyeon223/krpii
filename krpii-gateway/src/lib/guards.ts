@@ -33,6 +33,20 @@ function errorResponse(c: Ctx, status: 400 | 413 | 429 | 503, type: string, mess
 
 /** 모델 이름에 쓰이는 글자만. 한글·공백이 없으므로 사람 이름이나 문장은 여기서 걸린다 */
 const MODEL_NAME = /^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}$/;
+/** 모델 이름 끝의 출시일 (o1-2024-12-17, claude-...-20241022) */
+const RELEASE_DATE = /-20\d\d-?(0[1-9]|1[0-2])-?(0[1-9]|[12]\d|3[01])$/;
+
+/**
+ * 면허·여권·계좌·보험증번호는 "여권번호" 같은 앞말이 있어야 탐지되는데 model에는 앞말이 없다.
+ * 그래서 출시일을 뺀 나머지가 거의 숫자면(글자 3개 미만, 숫자 6개 이상) 모델 이름으로 보지 않는다.
+ */
+export function looksLikeModelName(model: string): boolean {
+  if (!MODEL_NAME.test(model)) return false;
+  const name = model.replace(RELEASE_DATE, '');
+  const letters = name.replace(/[^A-Za-z]/g, '').length;
+  const digits = name.replace(/\D/g, '').length;
+  return letters >= 3 || (letters > 0 && digits < 6);
+}
 
 /**
  * model은 본문 마스킹에서 제외되고(바꾸면 호출이 실패한다) 감사 로그에 그대로 남는다.
@@ -48,7 +62,7 @@ export async function modelOrReject(
   const model = (body as { model?: unknown } | null)?.model;
   if (model === undefined || model === null) return null;
   const matches = typeof model === 'string' || typeof model === 'number' ? detectStage1(String(model)) : [];
-  if (typeof model === 'string' && MODEL_NAME.test(model) && matches.length === 0) return model;
+  if (typeof model === 'string' && looksLikeModelName(model) && matches.length === 0) return model;
   await logAuditEvent(c.env, ctx, { upstream, model: null, matches, status: 400, blocked_reason: 'invalid_model' });
   return errorResponse(
     c,
@@ -67,7 +81,10 @@ export async function blockOrPass(
   upstream: Upstream,
 ): Promise<Response | null> {
   const blocked = blockedTypes(ctx.virtual_key, matches);
-  if (!blocked) return null;
+  if (!blocked) {
+    ctx.checked = { model, matches };
+    return null;
+  }
   await logAuditEvent(c.env, ctx, { upstream, model, matches, status: 403, blocked_reason: blocked.reason });
   return c.json(
     { error: { type: 'krpii_blocked', message: 'Request blocked: PII detected', pii_types: blocked.types } },

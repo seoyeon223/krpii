@@ -152,4 +152,7 @@ export interface RequestContext {
   colo: string;
   /** 업스트림 호출 전에 잡은 예산 예약. 감사 로그를 남길 때 실제 비용으로 정산한다 (lib/budget.ts) */
   budget_reservation?: { vkeyId: string; day: string; amount: number };
+  /** 검사를 통과해 업스트림으로 갔을 수 있는 요청. 그 뒤 예외가 나도 기록을 남기는 데 쓴다 (app.ts onError) */
+  checked?: { model: string | null; matches: PiiMatch[] };
+  audited?: boolean;
 }

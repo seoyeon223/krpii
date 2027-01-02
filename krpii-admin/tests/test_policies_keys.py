@@ -131,7 +131,7 @@ def test_session_does_not_open_internal_and_ports_are_separate(world, internal, 
     assert world["admin"].get("/internal/config", headers=AUTH).status_code == 404
     paths = lambda a: {r.path for r in iter_route_contexts(a.routes)}  # noqa: E731
     assert not any(p.startswith("/internal") for p in paths(api))
-    assert paths(internal.app) == {"/health", "/internal/config"}
+    assert paths(internal.app) == {"/health", "/internal/config", "/internal/request-logs"}
 
 
 @pytest.mark.parametrize("content", [None, "short\n"])

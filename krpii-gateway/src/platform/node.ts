@@ -3,13 +3,11 @@
  *
  *   가상키·정책  KRPII_ADMIN_URL이 있으면 관리자 서비스 (node-admin-client.ts). 없으면 아래 파일
  *                JSON 파일 ({ "vkey:<SHA-256>": VirtualKey }). 요청마다 다시 읽어 폐기가 바로 반영된다
- *   감사 로그    JSON Lines 파일 (한 줄에 AuditEvent 하나)
+ *   감사 로그    KRPII_ADMIN_URL이 있으면 관리자 서비스 (node-audit-client.ts). 없으면 JSON Lines 파일
  *   실제 LLM 키  시크릿 디렉터리의 파일. 제공자마다 하나 (Docker 시크릿)
  *   rate limit   프로세스 메모리. 게이트웨이를 여러 개 띄우면 프로세스마다 따로 센다
  *   일일 예산    지원하지 않음. 예산이 있는 키는 503 (lib/guards.ts)
  *   데모 경로    두지 않음. 데모 키가 공개돼 있어서 사내 서버에는 맞지 않는다
- *
- * 감사 로그는 아직 관리자 서비스로 보내지 않는다.
  */
 
 import { appendFile, mkdir, readFile } from 'node:fs/promises';
@@ -95,6 +93,8 @@ export interface NodeSettings {
   port: number;
   keysFile: string;
   auditFile: string;
+  /** 관리자 서비스로 보낼 기록을 잠시 두는 곳 */
+  outboxDir: string;
   secretsDir: string;
   rateLimitPerMinute: number;
   /** 이름·주소 모델을 돌릴 스레드 수 */
@@ -116,6 +116,7 @@ export function readSettings(vars: NodeJS.ProcessEnv): NodeSettings {
     port: positiveInt('PORT', vars.PORT, 8787, 65535),
     keysFile: join(dataDir, 'keys.json'),
     auditFile: join(dataDir, 'audit.jsonl'),
+    outboxDir: join(dataDir, 'outbox'),
     secretsDir: vars.KRPII_SECRETS_DIR || '/run/secrets',
     rateLimitPerMinute: positiveInt('KRPII_RATE_LIMIT_PER_MINUTE', vars.KRPII_RATE_LIMIT_PER_MINUTE, 60),
     // 코어 하나는 요청 처리에 남긴다
@@ -132,7 +133,7 @@ export function readSettings(vars: NodeJS.ProcessEnv): NodeSettings {
   };
 }
 
-export function nodeEnv(vars: NodeJS.ProcessEnv, s: NodeSettings, upstreamKeys: UpstreamKeys, keys: KeyStore): Env {
+export function nodeEnv(vars: NodeJS.ProcessEnv, s: NodeSettings, upstreamKeys: UpstreamKeys, keys: KeyStore, audit: AuditSink): Env {
   return {
     KRPII_VERSION: vars.KRPII_VERSION || 'dev',
     NER_SERVICE_URL: vars.NER_SERVICE_URL || undefined,
@@ -143,7 +144,7 @@ export function nodeEnv(vars: NodeJS.ProcessEnv, s: NodeSettings, upstreamKeys: 
     KRPII_DEFAULT_MAX_OUTPUT_TOKENS: vars.KRPII_DEFAULT_MAX_OUTPUT_TOKENS,
     keys,
     upstreamKeys,
-    audit: fileAuditSink(s.auditFile),
+    audit,
     rateLimiter: memoryRateLimiter(s.rateLimitPerMinute),
   };
 }

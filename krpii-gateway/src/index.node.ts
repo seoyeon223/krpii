@@ -16,10 +16,11 @@ import { serve } from '@hono/node-server';
 import app from './app';
 import { registerLocalNer } from './lib/ner-local';
 import { registerStage1Wasm } from './lib/stage1';
-import { backgroundTasks, fileKeyStore, nodeEnv, readSecret, readSettings, secretFileKeys } from './platform/node';
+import { backgroundTasks, fileAuditSink, fileKeyStore, nodeEnv, readSecret, readSettings, secretFileKeys } from './platform/node';
 import { AdminKeyStore } from './platform/node-admin-client';
+import { AdminAuditSink } from './platform/node-audit-client';
 import { NerPool } from './platform/node-ner-pool';
-import type { KeyStore } from './types';
+import type { AuditSink, KeyStore } from './types';
 
 /** WASM·모델 파일 위치. 빌드 결과는 dist/에 있으므로 기본값은 ../src */
 const assets = process.env.KRPII_ASSETS_DIR || join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
@@ -45,16 +46,18 @@ const upstreamKeys = secretFileKeys(settings.secretsDir);
 registerStage1Wasm(readFileSync(join(assets, 'wasm', 'krpii_detect_bg.wasm')));
 const ner = process.env.NER_SERVICE_URL ? 'server' : (await loadNer(settings.nerThreads)) ? `built-in (${settings.nerThreads} threads)` : 'off';
 
-async function openKeyStore(): Promise<KeyStore> {
-  if (!settings.admin) return fileKeyStore(settings.keysFile);
+async function openStores(): Promise<{ keys: KeyStore; audit: AuditSink; close: () => Promise<void> }> {
+  if (!settings.admin) return { keys: fileKeyStore(settings.keysFile), audit: fileAuditSink(settings.auditFile), close: async () => {} };
   const serviceKey = readSecret(settings.secretsDir, 'internal_service_key');
   if (!serviceKey) throw new Error('KRPII_ADMIN_URL needs the secret file internal_service_key');
-  const store = new AdminKeyStore({ ...settings.admin, serviceKey });
-  await store.start();
-  return store;
+  const keys = new AdminKeyStore({ ...settings.admin, serviceKey });
+  const audit = new AdminAuditSink({ url: settings.admin.url, serviceKey, dir: settings.outboxDir });
+  await Promise.all([keys.start(), audit.start()]);
+  return { keys, audit, close: () => audit.stop() };
 }
 
-const env = nodeEnv(process.env, settings, upstreamKeys, await openKeyStore());
+const stores = await openStores();
+const env = nodeEnv(process.env, settings, upstreamKeys, stores.keys, stores.audit);
 const tasks = backgroundTasks();
 const server = serve(
   { fetch: (req) => app.fetch(req, env, tasks.ctx), hostname: settings.host, port: settings.port },
@@ -67,7 +70,7 @@ const server = serve(
 /** 진행 중인 요청과 감사 기록을 마치고 끝낸다. 10초가 지나면 그냥 끝낸다 */
 function shutdown() {
   setTimeout(() => process.exit(1), 10_000).unref();
-  server.close(() => void tasks.idle().then(() => process.exit(0)));
+  server.close(() => void tasks.idle().then(stores.close).then(() => process.exit(0)));
   // 응답을 마친 keep-alive 연결은 기다리지 않고 닫는다
   if ('closeIdleConnections' in server) setInterval(() => server.closeIdleConnections(), 100).unref();
 }
