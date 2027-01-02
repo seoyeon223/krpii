@@ -24,7 +24,7 @@ const MODELS = {
 const secret = (p) => (existsSync(join(secrets, `${p}_api_key`)) ? readFileSync(join(secrets, `${p}_api_key`), 'utf8').trim() : '');
 const providers = Object.keys(MODELS).filter(secret);
 if (!providers.length) {
-  console.error(`${secrets}에 LLM 키가 없습니다. 먼저 ./init-secrets.sh 를 실행하세요.`);
+  console.error('저장소의 secrets/(또는 KRPII_SECRETS_DIR)에 LLM 키가 없습니다. 먼저 ./init-secrets.sh 를 실행하세요.');
   process.exit(2);
 }
 
@@ -32,12 +32,12 @@ const PII = ['800101-1000008', '010-1234-5678', 'hong@example.com']; // 모두 �
 const dir = mkdtempSync(join(tmpdir(), 'krpii-real-'));
 const sentFile = join(dir, 'sent.jsonl');
 const preload = `data:text/javascript,${encodeURIComponent(
-  `import { appendFileSync } from 'node:fs'; const real = fetch; globalThis.fetch = (u, i) => { appendFileSync(${JSON.stringify(sentFile)}, JSON.stringify({ u: String(u), body: i?.body }) + '\\n'); return real(u, i); };`,
+  "import { appendFileSync } from 'node:fs'; const real = fetch; globalThis.fetch = (u, i) => { appendFileSync(process.env.KRPII_CHECK_SENT, JSON.stringify({ u: String(u), body: i?.body }) + '\\n'); return real(u, i); };",
 )}`;
 const port = 20_000 + (process.pid % 20_000);
 const { PATH, NODE_OPTIONS = '' } = process.env;
 const server = spawn(process.execPath, ['--import', preload, join(root, 'dist/server.js')], {
-  cwd: dir, env: { PATH, NODE_OPTIONS, PORT: String(port), KRPII_DATA_DIR: dir, KRPII_SECRETS_DIR: secrets, KRPII_ASSETS_DIR: join(root, 'src') },
+  cwd: dir, env: { PATH, NODE_OPTIONS, KRPII_CHECK_SENT: sentFile, PORT: String(port), KRPII_DATA_DIR: dir, KRPII_SECRETS_DIR: secrets, KRPII_ASSETS_DIR: join(root, 'src') },
 });
 let logs = '';
 server.stdout.on('data', (d) => (logs += d));

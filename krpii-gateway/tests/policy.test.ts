@@ -71,7 +71,7 @@ async function gateway(policy: Policy | undefined, upstream: Upstream, mode: 'fa
   const sent: string[] = [];
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     const body = JSON.parse(init.body as string);
-    if (String(url).startsWith('http://ner.test')) {
+    if (new URL(String(url)).host === 'ner.test') {
       const matches = NER_TYPES.flatMap((type) => {
         const start = body.text.indexOf(SAMPLES[type][1]);
         const value = SAMPLES[type][1];
