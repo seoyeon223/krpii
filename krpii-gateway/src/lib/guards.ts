@@ -1,6 +1,7 @@
 /**
- * 업스트림을 부르기 전에 요청을 막는 검사 두 가지 (OpenAI·Gemini·Anthropic 핸들러 공통).
+ * 업스트림을 부르기 전에 요청을 막는 검사 세 가지 (OpenAI·Gemini·Anthropic 핸들러 공통).
  *
+ *   modelOrReject   : model 값 확인. 모델 이름 형식이 아니거나 PII가 있으면 400
  *   maskOrReject    : 본문 마스킹. balanced 모드에서 NER을 쓸 수 없으면 503 (fail-closed),
  *                     내장 모델이 한 요청에서 검사할 수 있는 길이를 넘으면 413
  *   reserveOrReject : 일일 예산 예약. 한도를 넘으면 429, 예산 카운터에 닿지 못하면 503 (fail-closed)
@@ -20,11 +21,39 @@ import {
 import { NerUnavailableError } from './detection';
 import type { MaskingSession } from './masking';
 import { NerInputTooLongError } from './ner-local';
+import { detectStage1 } from './stage1';
 
 type Ctx = Context<{ Bindings: Env; Variables: { ctx: RequestContext; realKey: string } }>;
 
-function errorResponse(c: Ctx, status: 413 | 429 | 503, type: string, message: string): Response {
+function errorResponse(c: Ctx, status: 400 | 413 | 429 | 503, type: string, message: string): Response {
   return c.json({ error: { type, message } }, status);
+}
+
+/** 모델 이름에 쓰이는 글자만. 한글·공백이 없으므로 사람 이름이나 문장은 여기서 걸린다 */
+const MODEL_NAME = /^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}$/;
+
+/**
+ * model은 본문 마스킹에서 제외되고(바꾸면 호출이 실패한다) 감사 로그에 그대로 남는다.
+ * 그래서 가리는 대신 거부한다. 거부한 값은 응답에도 감사 로그에도 넣지 않는다.
+ * model이 없으면 null (업스트림이 판단한다).
+ */
+export async function modelOrReject(
+  c: Ctx,
+  ctx: RequestContext,
+  body: unknown,
+  upstream: Upstream,
+): Promise<string | null | Response> {
+  const model = (body as { model?: unknown } | null)?.model;
+  if (model === undefined || model === null) return null;
+  const matches = typeof model === 'string' || typeof model === 'number' ? detectStage1(String(model)) : [];
+  if (typeof model === 'string' && MODEL_NAME.test(model) && matches.length === 0) return model;
+  await logAuditEvent(c.env, ctx, { upstream, model: null, matches, status: 400, blocked_reason: 'invalid_model' });
+  return errorResponse(
+    c,
+    400,
+    'invalid_model',
+    'Request blocked: "model" is not a valid model name or contains personal information, so it was not sent.',
+  );
 }
 
 export async function maskOrReject(

@@ -99,15 +99,20 @@ KRPII_MASTER_KEY='<위에서 만든 값>' REAL_KEY='sk-...' \
 # 비용은 wrangler.toml의 KRPII_PRICING 가격표로 계산 (없으면 비싼 기본 단가)
 
 npx wrangler kv key put --binding=KEYS_KV --remote \
-  "vkey:$(node -p "require('./vkey.json').id")" "$(cat vkey.json)"
+  "$(node -p "require('./vkey.json').kv_name")" \
+  "$(node -p "JSON.stringify(require('./vkey.json').record)")"
 
-node -p "require('./vkey.json').id"   # kp_... ← 클라이언트에 줄 가상키
+node -p "require('./vkey.json').key"   # kp_... ← 클라이언트에 줄 가상키. 다시 볼 수 없으니 지금 보관
 rm vkey.json
 ```
 
+KV에는 가상키의 SHA-256 해시(`kv_name`)와 메타데이터(`record`)만 들어갑니다. 감사 로그에는 가상키 대신 `record.id`(`vk_...`)가 남습니다.
+
+> **이전 버전에서 발급한 키는 401이 됩니다.** 새로 발급해 클라이언트에 배포한 뒤, 원본 키가 이름에 들어 있는 예전 항목을 지우세요: `npx wrangler kv key delete --binding=KEYS_KV --remote "vkey:kp_..."`. 예전 감사 로그의 `virtual_key_id`에는 원본 키가 남아 있지만, 항목을 지우면 그 키로는 인증되지 않습니다.
+
 - `--upstream`: `openai`, `anthropic`, `gemini`. `REAL_KEY`에는 그 제공자의 키를 넣습니다
 - `--mode`: `fast`(Stage 1만) 또는 `balanced`(NER 포함, 3단계 필요)
-- 차단 모드를 쓰려면 JSON의 `block_on_pii`를 `true`로 바꾸세요
+- 차단 모드를 쓰려면 JSON의 `record.block_on_pii`를 `true`로 바꾸세요
 
 ### 호출
 

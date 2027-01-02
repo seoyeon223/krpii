@@ -3,7 +3,7 @@
  *
  * 흐름:
  *   1) Authorization 헤더에서 가상키 추출 (Bearer 또는 x-api-key)
- *   2) KEYS_KV에서 가상키 정보 + 암호화된 실제키 조회
+ *   2) 가상키의 SHA-256 해시로 KEYS_KV에서 가상키 정보 + 암호화된 실제키 조회
  *   3) rate limit 확인 (일일 예산은 핸들러에서 예약, lib/budget.ts)
  *   4) 실제키를 봉투 복호화
  *   5) Hono context에 RequestContext 실어줌
@@ -12,6 +12,7 @@
 import { createMiddleware } from 'hono/factory';
 import type { Env, RequestContext, VirtualKey } from '../types';
 import { decryptEnvelope } from '../lib/crypto';
+import { virtualKeyKvName } from '../lib/vkey';
 
 const VIRTUAL_KEY_PREFIX = 'kp_';
 
@@ -40,8 +41,8 @@ export const authMiddleware = createMiddleware<{
     );
   }
 
-  // 2) KV에서 가상키 메타 조회
-  const vKeyMeta = await c.env.KEYS_KV.get(`vkey:${vKey}`, 'json') as VirtualKey | null;
+  // 2) KV에서 가상키 메타 조회. 원본 키가 아니라 해시로 찾는다 (lib/vkey.ts)
+  const vKeyMeta = await c.env.KEYS_KV.get(await virtualKeyKvName(vKey), 'json') as VirtualKey | null;
   if (!vKeyMeta) {
     return c.json(
       { error: { message: 'API key not found or revoked', type: 'authentication_error' } },
@@ -56,7 +57,7 @@ export const authMiddleware = createMiddleware<{
   }
 
   // 3) Rate limit (가상키 단위)
-  const rl = await c.env.RATE_LIMITER.limit({ key: vKey });
+  const rl = await c.env.RATE_LIMITER.limit({ key: vKeyMeta.id });
   if (!rl.success) {
     return c.json(
       { error: { message: 'Rate limit exceeded', type: 'rate_limit_error' } },

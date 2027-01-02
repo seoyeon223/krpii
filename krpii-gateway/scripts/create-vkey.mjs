@@ -4,8 +4,12 @@
  *
  *   KRPII_MASTER_KEY=<wrangler secret에 넣은 값> REAL_KEY=sk-... \
  *     node scripts/create-vkey.mjs --upstream openai --user me [--mode balanced] [--ner-fail-open] [--daily-budget-usd 5] > vkey.json
- *   npx wrangler kv key put --binding=KEYS_KV "vkey:$(node -p "require('./vkey.json').id")" "$(cat vkey.json)" --remote
+ *   npx wrangler kv key put --binding=KEYS_KV --remote \
+ *     "$(node -p "require('./vkey.json').kv_name")" "$(node -p "JSON.stringify(require('./vkey.json').record)")"
+ *   node -p "require('./vkey.json').key"   # kp_... 클라이언트에 줄 가상키
  *   rm vkey.json
+ *
+ * 원본 가상키(key)는 이 출력에만 있다. KV에는 해시(kv_name)와 record만 넣는다 (src/lib/vkey.ts).
  *
  * --upstream: openai(기본), anthropic, gemini. REAL_KEY에는 해당 제공자의 API 키를 넣는다.
  *
@@ -16,6 +20,7 @@
  * tests/create-vkey.test.ts 가 crypto.ts의 decryptEnvelope로 복호화되는지 검증한다.
  */
 
+import { createHash } from 'node:crypto';
 import { parseArgs } from 'node:util';
 
 export async function encryptEnvelope(plaintext, masterKeyB64) {
@@ -46,9 +51,9 @@ export function usdToMicrocents(usd) {
 }
 
 export async function createVirtualKey({ realKey, masterKey, upstream, userId, mode = 'fast', dailyBudgetMicrocents = null, nerFailOpen = false }) {
-  const id = `kp_${crypto.randomUUID().replace(/-/g, '')}`;
-  return {
-    id,
+  const key = `kp_${crypto.randomUUID().replace(/-/g, '')}`;
+  const record = {
+    id: `vk_${crypto.randomUUID().replace(/-/g, '')}`, // 원본 키와 무관한 식별자
     user_id: userId,
     upstream,
     encrypted_real_key: await encryptEnvelope(realKey, masterKey),
@@ -58,6 +63,7 @@ export async function createVirtualKey({ realKey, masterKey, upstream, userId, m
     ...(nerFailOpen ? { ner_fail_open: true } : {}),
     status: 'active',
   };
+  return { key, kv_name: `vkey:${createHash('sha256').update(key).digest('hex')}`, record };
 }
 
 if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('create-vkey.mjs')) {

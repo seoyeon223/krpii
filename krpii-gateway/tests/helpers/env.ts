@@ -1,6 +1,7 @@
 /** 핸들러 테스트용 메모리 환경 (KV·D1 mock, 가상키 발급). 업스트림은 각 테스트에서 fetch를 stub한다. */
 import { BudgetCounter } from '../../src/lib/budget-counter';
 import { encryptEnvelope } from '../../src/lib/crypto';
+import { virtualKeyKvName } from '../../src/lib/vkey';
 import type { Env, Upstream, VirtualKey } from '../../src/types';
 
 function b64(bytes: Uint8Array): string {
@@ -67,6 +68,9 @@ export class MemoryBudgetNamespace {
   }
 }
 
+/** 테스트용 가상키(kp_x)의 ID(vk_x). 실제 발급에서는 서로 무관한 무작위 값이다 */
+export const vkeyId = (key: string) => key.replace(/^kp_/, 'vk_');
+
 export async function makeEnv(
   extra: Array<[string, string, Upstream]> = [],
   opts: {
@@ -88,7 +92,7 @@ export async function makeEnv(
   ];
   for (const [vk, user, upstream] of tenants) {
     const meta: VirtualKey = {
-      id: vk,
+      id: vkeyId(vk),
       user_id: user,
       upstream,
       encrypted_real_key: await encryptEnvelope(`sk-real-${user}`, master),
@@ -98,7 +102,7 @@ export async function makeEnv(
       daily_budget_microcents: opts.daily_budget_microcents ?? null,
       status: 'active',
     };
-    await keys.put(`vkey:${vk}`, JSON.stringify(meta));
+    await keys.put(await virtualKeyKvName(vk), JSON.stringify(meta));
   }
   const noopDb = {
     prepare: () => ({ bind: () => ({ run: async () => ({}) }) }),

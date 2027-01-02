@@ -29,7 +29,7 @@ client = Anthropic(
 
 ## 요청 처리
 
-1. 가상키 인증 → `KEYS_KV`에서 메타데이터 조회 → 실제 키 봉투 복호화 (메모리에서만)
+1. 가상키 인증 → SHA-256 해시로 `KEYS_KV`에서 메타데이터 조회 → 실제 키 봉투 복호화 (메모리에서만)
 2. 요청 ID를 **서버에서** 생성 (`x-request-id` 응답 헤더로 반환, 클라이언트 값은 무시)
 3. 요청 본문 **전체**를 순회해서(`src/lib/body.ts`) **하나의 `MaskingSession`**으로 마스킹
    - `messages`·`system` 아래(텍스트, `tool_result`, `tool_use.input`, `tool_calls` 인자 JSON, `document`) → Stage 1 + NER

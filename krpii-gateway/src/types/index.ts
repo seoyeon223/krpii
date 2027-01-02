@@ -60,6 +60,7 @@ export type Upstream = 'openai' | 'anthropic' | 'gemini';
 
 /** 가상키 정보 (KV에서 조회) */
 export interface VirtualKey {
+  /** 비밀이 아닌 식별자 (vk_...). 감사 로그에 남으므로 원본 가상키(kp_...)를 넣지 않는다 */
   id: string;
   user_id: string;
   upstream: Upstream;

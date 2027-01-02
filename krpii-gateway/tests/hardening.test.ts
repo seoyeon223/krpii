@@ -307,12 +307,12 @@ describe('일일 예산 집행 (Durable Object 예약·정산, 하드 한도)', 
 
     const r1 = await app.request('/v1/chat/completions', openaiReq(msg), env);
     expect(r1.status).toBe(200);
-    expect(await getBudgetState(env, 'kp_victim')).toMatchObject({ spent: ACTUAL, reserved: 0 });
+    expect(await getBudgetState(env, 'vk_victim')).toMatchObject({ spent: ACTUAL, reserved: 0 });
 
     // 사용액 ACTUAL + 예약 R ≤ 한도 → 통과
     const r2 = await app.request('/v1/chat/completions', openaiReq(msg), env);
     expect(r2.status).toBe(200);
-    expect(await getBudgetState(env, 'kp_victim')).toMatchObject({ spent: 2 * ACTUAL, reserved: 0 });
+    expect(await getBudgetState(env, 'vk_victim')).toMatchObject({ spent: 2 * ACTUAL, reserved: 0 });
 
     // 사용액은 아직 한도 아래지만, 이번 요청의 최대 비용을 더하면 넘는다 → 업스트림에 보내지 않는다
     expect(2 * ACTUAL).toBeLessThan(ACTUAL + R + 1000);
@@ -345,13 +345,13 @@ describe('일일 예산 집행 (Durable Object 예약·정산, 하드 한도)', 
     });
     const pending = Array.from({ length: 6 }, () => app.request('/v1/chat/completions', openaiReq(msg), env));
     await new Promise((r) => setTimeout(r, 50));
-    expect(await getBudgetState(env, 'kp_victim')).toMatchObject({ spent: 0, reserved: 3 * R });
+    expect(await getBudgetState(env, 'vk_victim')).toMatchObject({ spent: 0, reserved: 3 * R });
     release();
     const statuses = (await Promise.all(pending)).map((r) => r.status).sort();
     expect(statuses).toEqual([200, 200, 200, 429, 429, 429]);
     expect(upstreamCalls).toBe(3);
     // 이전 구현(요청 전에 '이미 넘었는가'만 확인)이었다면 여섯 요청 모두 업스트림에 갔다
-    expect(await getBudgetState(env, 'kp_victim')).toMatchObject({ spent: 3 * ACTUAL, reserved: 0 });
+    expect(await getBudgetState(env, 'vk_victim')).toMatchObject({ spent: 3 * ACTUAL, reserved: 0 });
   });
 
   it('usage가 없으면 예약액 전체로, 업스트림 오류면 0으로 정산한다', async () => {
@@ -359,12 +359,12 @@ describe('일일 예산 집행 (Durable Object 예약·정산, 하드 한도)', 
     const R = reservationFor(env);
     stubUpstream(okJson());
     await app.request('/v1/chat/completions', openaiReq(msg), env);
-    expect(await getBudgetState(env, 'kp_victim')).toMatchObject({ spent: R, reserved: 0 });
+    expect(await getBudgetState(env, 'vk_victim')).toMatchObject({ spent: R, reserved: 0 });
 
     vi.stubGlobal('fetch', async () => new Response('{"error":{}}', { status: 500 }));
     const res = await app.request('/v1/chat/completions', openaiReq(msg), env);
     expect(res.status).toBe(500);
-    expect(await getBudgetState(env, 'kp_victim')).toMatchObject({ spent: R, reserved: 0 });
+    expect(await getBudgetState(env, 'vk_victim')).toMatchObject({ spent: R, reserved: 0 });
   });
 
   it('OpenAI 요청에 최대 출력 토큰이 없으면 예산이 있는 키에만 max_completion_tokens를 넣는다', async () => {
@@ -439,7 +439,7 @@ describe('일일 예산 집행 (Durable Object 예약·정산, 하드 한도)', 
     expect(await res.text()).toBe(upstreamSse);
     await exec.settle();
     // 입력 100+900, 출력 200, 기본 단가
-    expect(await getBudgetState(env, 'kp_anth')).toMatchObject({ spent: 1000 * 15 * 100 + 200 * 75 * 100, reserved: 0 });
+    expect(await getBudgetState(env, 'vk_anth')).toMatchObject({ spent: 1000 * 15 * 100 + 200 * 75 * 100, reserved: 0 });
   });
 
   it('OpenAI 스트림 + 예산: include_usage를 켜서 마지막 usage 청크로 정산한다', async () => {
@@ -460,7 +460,7 @@ describe('일일 예산 집행 (Durable Object 예약·정산, 하드 한도)', 
     await res.text();
     await exec.settle();
     expect(sent[0].stream_options).toEqual({ include_usage: true });
-    expect(await getBudgetState(env, 'kp_victim')).toMatchObject({ spent: 10 * 15 * 100 + 20 * 75 * 100, reserved: 0 });
+    expect(await getBudgetState(env, 'vk_victim')).toMatchObject({ spent: 10 * 15 * 100 + 20 * 75 * 100, reserved: 0 });
   });
 
   it('예산이 없는 키의 스트림 요청은 본문을 바꾸지 않는다', async () => {

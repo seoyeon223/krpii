@@ -155,7 +155,7 @@ Cloudflare 배포, 가상키 발급, 이름·주소 탐지(내장 모델 또는 
 
 ```bash
 cd krpii-detect  && cargo test           # 39 unit + 10 속성(proptest) + 2 doctest
-cd krpii-gateway && npm test             # 85 + 6 속성(fast-check)
+cd krpii-gateway && npm test             # 157 + 6 속성(fast-check)
 cd krpii-ner     && pytest tests/        # 13
 cd krpii-detect/fuzz && cargo +nightly fuzz run mask_roundtrip seeds   # 퍼징 (nightly)
 ```

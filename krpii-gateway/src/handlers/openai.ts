@@ -19,7 +19,7 @@
 import { Hono } from 'hono';
 import type { Env, RequestContext, Upstream } from '../types';
 import { unmaskResponseBody } from '../lib/body';
-import { maskOrReject, reserveOrReject } from '../lib/guards';
+import { maskOrReject, modelOrReject, reserveOrReject } from '../lib/guards';
 import { MaskingSession } from '../lib/masking';
 import { logAuditEvent } from '../lib/audit';
 import { authMiddleware } from '../middleware/auth';
@@ -61,7 +61,8 @@ openaiRouter.post('/chat/completions', async (c) => {
   }
 
   const isStream = body.stream === true;
-  const model = typeof body.model === 'string' ? body.model : null;
+  const model = await modelOrReject(c, ctx, body, upstream);
+  if (model instanceof Response) return model;
 
   // ─── 1) 요청 PII 마스킹 ───
   // 본문 전체(메시지 텍스트, role:tool 결과, 이전 턴 tool_calls 인자, 그 밖의 필드)를 검사한다.
